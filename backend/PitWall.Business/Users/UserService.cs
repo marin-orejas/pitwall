@@ -17,8 +17,10 @@ public class UserService(UserRepository users, TimeProvider timeProvider)
             user = new User
             {
                 FirebaseUid = firebaseUid,
-                Email = email,
-                DisplayName = displayName,
+                Email = email?.Length <= User.EmailMaxLength ? email : null,
+                DisplayName = displayName?.Length > User.DisplayNameMaxLength
+                    ? displayName[..User.DisplayNameMaxLength]
+                    : displayName,
                 CreatedAt = timeProvider.GetUtcNow(),
             };
             await users.AddAsync(user, cancellationToken);

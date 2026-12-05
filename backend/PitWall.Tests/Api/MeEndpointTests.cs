@@ -46,6 +46,30 @@ public class MeEndpointTests
     }
 
     [Fact]
+    public async Task ShortensDisplayNameLongerThanColumn()
+    {
+        using var factory = new PitWallApiFactory();
+        using var client = factory.CreateClient()
+            .Authenticate(TestAuthentication.CreateToken("firebase-uid-1", name: new string('a', 300)));
+
+        var body = await client.GetFromJsonAsync<JsonElement>(Me, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new string('a', 256), body.GetProperty("displayName").GetString());
+    }
+
+    [Fact]
+    public async Task DropsEmailLongerThanColumn()
+    {
+        using var factory = new PitWallApiFactory();
+        using var client = factory.CreateClient()
+            .Authenticate(TestAuthentication.CreateToken("firebase-uid-1", email: new string('a', 320) + "@example.com"));
+
+        var body = await client.GetFromJsonAsync<JsonElement>(Me, TestContext.Current.CancellationToken);
+
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("email").ValueKind);
+    }
+
+    [Fact]
     public async Task Returns401WithoutToken()
     {
         using var factory = new PitWallApiFactory();
