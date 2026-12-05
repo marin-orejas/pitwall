@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PitWall</string>
+    <string name="sign_in_title">Prijava</string>
     <string name="sign_in_failed">Prijava nije uspjela. Provjeri vezu i pokušaj ponovno.</string>
+    <string name="profile_title">Profil</string>
 </resources>
