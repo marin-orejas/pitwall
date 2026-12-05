@@ -10,7 +10,7 @@ import org.gradle.kotlin.dsl.getByType
 val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-internal fun configureKotlinAndroid(extension: CommonExtension) {
+internal fun configureAndroidDefaults(extension: CommonExtension) {
     extension.apply {
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
