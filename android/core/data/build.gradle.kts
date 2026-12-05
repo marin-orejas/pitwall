@@ -1,7 +1,30 @@
 plugins {
     id("pitwall.android.library")
+    id("pitwall.hilt")
+}
+
+val releaseBaseUrl = providers.gradleProperty("pitwall.releaseBaseUrl")
+    .getOrElse("https://pitwall.invalid/")
+
+android {
+    buildFeatures {
+        buildConfig = true
+    }
+    buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"http://localhost:5000/\"")
+        }
+        release {
+            buildConfigField("String", "BASE_URL", "\"$releaseBaseUrl\"")
+        }
+    }
 }
 
 dependencies {
     implementation(project(":core:domain"))
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.junit)
 }
