@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PitWall.Data;
+using PitWall.Data.Entities;
 
 namespace PitWall.Tests.Data;
 
@@ -18,6 +19,19 @@ public class PitWallDbContextTests
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
         Assert.Equal("Npgsql.EntityFrameworkCore.PostgreSQL", context.Database.ProviderName);
+    }
+
+    [Fact]
+    public void UserFirebaseUidIsUnique()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
+
+        var index = Assert.Single(context.Model.FindEntityType(typeof(User))!.GetIndexes());
+
+        Assert.True(index.IsUnique);
+        Assert.Equal(nameof(User.FirebaseUid), Assert.Single(index.Properties).Name);
     }
 
     [Theory]
