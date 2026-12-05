@@ -36,4 +36,7 @@ dependencies {
         .forEach { implementation(project(":auth:${it.name}")) }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
