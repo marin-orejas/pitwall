@@ -10,6 +10,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             pluginManager.apply("com.android.library")
             extensions.configure<LibraryExtension> {
                 configureKotlinAndroid(this)
+                namespace = "hr.foi.pitwall" + path.replace(':', '.')
             }
         }
     }

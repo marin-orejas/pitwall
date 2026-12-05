@@ -30,3 +30,10 @@ dependencyResolutionManagement {
 rootProject.name = "PitWall"
 
 include(":app")
+include(":core:domain")
+include(":core:data")
+include(":core:ui")
+include(":core:auth")
+include(":feature:races")
+include(":feature:leagues")
+include(":feature:settings")
