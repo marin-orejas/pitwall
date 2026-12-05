@@ -1,10 +1,9 @@
-using Microsoft.EntityFrameworkCore;
-using PitWall.Data;
 using PitWall.Data.Entities;
+using PitWall.Data.Users;
 
 namespace PitWall.Business.Users;
 
-public class UserService(PitWallDbContext db, TimeProvider timeProvider)
+public class UserService(UserRepository users, TimeProvider timeProvider)
 {
     public async Task<UserProfile> GetOrCreateAsync(
         string firebaseUid,
@@ -12,8 +11,7 @@ public class UserService(PitWallDbContext db, TimeProvider timeProvider)
         string? displayName,
         CancellationToken cancellationToken)
     {
-        var user = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(u => u.FirebaseUid == firebaseUid, cancellationToken);
+        var user = await users.FindByFirebaseUidAsync(firebaseUid, cancellationToken);
         if (user is null)
         {
             user = new User
@@ -23,8 +21,7 @@ public class UserService(PitWallDbContext db, TimeProvider timeProvider)
                 DisplayName = displayName,
                 CreatedAt = timeProvider.GetUtcNow(),
             };
-            db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
+            await users.AddAsync(user, cancellationToken);
         }
 
         return new UserProfile(user.Id, user.Email, user.DisplayName, user.CreatedAt);
