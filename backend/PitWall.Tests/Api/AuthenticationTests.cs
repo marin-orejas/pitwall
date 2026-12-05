@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace PitWall.Tests.Api;
 
@@ -28,6 +29,7 @@ public class AuthenticationTests
         var parameters = options.TokenValidationParameters;
         Assert.Equal("https://securetoken.google.com/pitwall-3b7b7", parameters.ValidIssuer);
         Assert.Equal("pitwall-3b7b7", parameters.ValidAudience);
+        Assert.Equal([SecurityAlgorithms.RsaSha256], parameters.ValidAlgorithms);
         Assert.True(parameters.ValidateIssuer);
         Assert.True(parameters.ValidateAudience);
         Assert.True(parameters.ValidateLifetime);

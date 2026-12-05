@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 
 namespace PitWall.Tests.Api;
 
@@ -97,7 +95,7 @@ public class MeEndpointTests
     {
         using var factory = new PitWallApiFactory();
         using var client = factory.CreateClient().Authenticate(
-            TestAuthentication.CreateToken("firebase-uid-1", key: new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32))));
+            TestAuthentication.CreateToken("firebase-uid-1", key: TestAuthentication.NewSigningKey()));
 
         var response = await client.GetAsync(Me, TestContext.Current.CancellationToken);
 

@@ -17,7 +17,7 @@ public static class TestAuthentication
     public static readonly DateTime IssuedAt = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     public static readonly DateTime FarFuture = new(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private static readonly SymmetricSecurityKey SigningKey = new(RandomNumberGenerator.GetBytes(32));
+    private static readonly RsaSecurityKey SigningKey = NewSigningKey();
 
     public static WebApplicationFactory<Program> WithTestAuthentication(this WebApplicationFactory<Program> factory) =>
         factory.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddTestAuthentication()));
@@ -30,15 +30,22 @@ public static class TestAuthentication
             options.TokenValidationParameters.IssuerSigningKey = SigningKey;
         });
 
+    public static RsaSecurityKey NewSigningKey() => new(RSA.Create(2048));
+
     public static string CreateToken(
-        string uid,
+        string? uid,
         string? email = null,
         string? name = null,
         DateTime? expires = null,
         string audience = ProjectId,
         SecurityKey? key = null)
     {
-        var claims = new Dictionary<string, object> { ["sub"] = uid };
+        var claims = new Dictionary<string, object>();
+        if (uid is not null)
+        {
+            claims["sub"] = uid;
+        }
+
         if (email is not null)
         {
             claims["email"] = email;
@@ -57,7 +64,7 @@ public static class TestAuthentication
             IssuedAt = IssuedAt,
             NotBefore = IssuedAt,
             Expires = expires ?? FarFuture,
-            SigningCredentials = new SigningCredentials(key ?? SigningKey, SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(key ?? SigningKey, SecurityAlgorithms.RsaSha256),
         };
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descriptor);
     }

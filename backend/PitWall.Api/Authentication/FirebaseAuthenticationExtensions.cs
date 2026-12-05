@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace PitWall.Api.Authentication;
 
@@ -23,6 +24,7 @@ public static class FirebaseAuthenticationExtensions
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters.ValidIssuer = issuer;
                 options.TokenValidationParameters.ValidAudience = projectId;
+                options.TokenValidationParameters.ValidAlgorithms = [SecurityAlgorithms.RsaSha256];
             });
 
         services.AddAuthorizationBuilder()
