@@ -25,8 +25,9 @@ public class OpenApiTests
     [InlineData("/swagger/index.html")]
     public async Task IsNotServedInProduction(string path)
     {
-        using var factory = new WebApplicationFactory<Program>();
-        using var client = factory.WithWebHostBuilder(host => host.UseEnvironment(Environments.Production)).CreateClient();
+        using var factory = new WebApplicationFactory<Program>().WithTestAuthentication();
+        using var client = factory.WithWebHostBuilder(host => host.UseEnvironment(Environments.Production)).CreateClient()
+            .Authenticate(TestAuthentication.CreateToken("user-1"));
 
         var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
 

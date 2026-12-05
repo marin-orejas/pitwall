@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PitWall.Data.Users;
 
 namespace PitWall.Data;
 
@@ -9,8 +10,10 @@ public static class DataServiceCollectionExtensions
     private const string ConnectionStringName = "PitWall";
 
     public static IServiceCollection AddPitWallData(this IServiceCollection services) =>
-        services.AddDbContext<PitWallDbContext>((provider, options) =>
-            options.UseNpgsql(GetConnectionString(provider.GetRequiredService<IConfiguration>())));
+        services
+            .AddDbContext<PitWallDbContext>((provider, options) =>
+                options.UseNpgsql(GetConnectionString(provider.GetRequiredService<IConfiguration>())))
+            .AddScoped<UserRepository>();
 
     private static string GetConnectionString(IConfiguration configuration)
     {
