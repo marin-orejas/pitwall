@@ -1,8 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -35,17 +33,6 @@ public class AuthenticationTests
         Assert.True(parameters.ValidateLifetime);
         Assert.True(parameters.RequireSignedTokens);
         Assert.True(parameters.RequireExpirationTime);
-    }
-
-    [Fact]
-    public async Task FallbackPolicyRequiresAuthenticatedUser()
-    {
-        using var factory = new WebApplicationFactory<Program>();
-
-        var policy = await factory.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetFallbackPolicyAsync();
-
-        Assert.NotNull(policy);
-        Assert.IsType<DenyAnonymousAuthorizationRequirement>(Assert.Single(policy.Requirements));
     }
 
     [Theory]

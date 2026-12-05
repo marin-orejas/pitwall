@@ -115,6 +115,17 @@ public class MeEndpointTests
     }
 
     [Fact]
+    public async Task Returns401WhenTokenHasNoSubject()
+    {
+        using var factory = new PitWallApiFactory();
+        using var client = factory.CreateClient().Authenticate(TestAuthentication.CreateToken(uid: null));
+
+        var response = await client.GetAsync(Me, TestContext.Current.CancellationToken);
+
+        await AssertUnauthorizedAndNoUser(factory, response);
+    }
+
+    [Fact]
     public async Task Returns401WhenTokenIsMalformed()
     {
         using var factory = new PitWallApiFactory();
