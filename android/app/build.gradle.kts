@@ -2,6 +2,7 @@ plugins {
     id("pitwall.android.application")
     id("pitwall.android.compose")
     id("pitwall.hilt")
+    alias(libs.plugins.google.services)
 }
 
 android {

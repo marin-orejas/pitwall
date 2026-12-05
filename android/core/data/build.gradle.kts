@@ -1,6 +1,7 @@
 plugins {
     id("pitwall.android.library")
     id("pitwall.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val releaseBaseUrl = providers.gradleProperty("pitwall.releaseBaseUrl")
@@ -30,5 +31,9 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }
