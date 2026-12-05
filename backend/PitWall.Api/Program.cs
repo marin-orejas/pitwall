@@ -1,10 +1,12 @@
 using PitWall.Api.Authentication;
+using PitWall.Business;
 using PitWall.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPitWallData();
+builder.Services.AddPitWallBusiness();
 builder.Services.AddFirebaseAuthentication();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
