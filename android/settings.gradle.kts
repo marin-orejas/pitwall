@@ -37,3 +37,7 @@ include(":core:auth")
 include(":feature:races")
 include(":feature:leagues")
 include(":feature:settings")
+
+file("auth").listFiles().orEmpty()
+    .filter { it.resolve("build.gradle.kts").isFile }
+    .forEach { include(":auth:${it.name}") }

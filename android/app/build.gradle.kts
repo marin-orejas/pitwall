@@ -30,6 +30,9 @@ dependencies {
     implementation(project(":feature:races"))
     implementation(project(":feature:leagues"))
     implementation(project(":feature:settings"))
+    rootDir.resolve("auth").listFiles().orEmpty()
+        .filter { it.resolve("build.gradle.kts").isFile }
+        .forEach { implementation(project(":auth:${it.name}")) }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 }
