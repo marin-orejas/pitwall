@@ -14,19 +14,21 @@ public static class TestAuthentication
     public const string ProjectId = "pitwall-3b7b7";
     public const string Issuer = "https://securetoken.google.com/" + ProjectId;
 
-    public static readonly DateTime IssuedAt = new(2026, 11, 22, 4, 0, 0, DateTimeKind.Utc);
+    public static readonly DateTime IssuedAt = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     public static readonly DateTime FarFuture = new(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static readonly SymmetricSecurityKey SigningKey = new(RandomNumberGenerator.GetBytes(32));
 
     public static WebApplicationFactory<Program> WithTestAuthentication(this WebApplicationFactory<Program> factory) =>
-        factory.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.Authority = null;
-                options.ConfigurationManager = null;
-                options.TokenValidationParameters.IssuerSigningKey = SigningKey;
-            })));
+        factory.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddTestAuthentication()));
+
+    public static IServiceCollection AddTestAuthentication(this IServiceCollection services) =>
+        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            options.Authority = null;
+            options.ConfigurationManager = null;
+            options.TokenValidationParameters.IssuerSigningKey = SigningKey;
+        });
 
     public static string CreateToken(
         string uid,
