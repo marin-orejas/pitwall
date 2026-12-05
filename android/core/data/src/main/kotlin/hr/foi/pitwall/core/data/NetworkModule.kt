@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -17,9 +18,9 @@ import javax.inject.Singleton
 object NetworkModule {
     @Provides
     @Singleton
-    fun provideOkHttpClient(authTokenInterceptor: AuthTokenInterceptor): OkHttpClient =
+    fun provideOkHttpClient(tokenProvider: TokenProvider): OkHttpClient =
         OkHttpClient.Builder()
-            .addInterceptor(authTokenInterceptor)
+            .addInterceptor(AuthTokenInterceptor(tokenProvider, BuildConfig.BASE_URL.toHttpUrl().host))
             .build()
 
     @Provides

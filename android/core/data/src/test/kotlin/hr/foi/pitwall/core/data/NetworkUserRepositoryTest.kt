@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import retrofit2.create
+import java.io.IOException
 
 class NetworkUserRepositoryTest {
     private val server = MockWebServer()
@@ -25,9 +26,12 @@ class NetworkUserRepositoryTest {
         server.close()
     }
 
-    private fun repository(token: String? = "test-id-token"): NetworkUserRepository {
+    private fun repository(
+        tokenProvider: TokenProvider = TokenProvider { "test-id-token" },
+        apiHost: String = server.hostName,
+    ): NetworkUserRepository {
         val client = OkHttpClient.Builder()
-            .addInterceptor(AuthTokenInterceptor { token })
+            .addInterceptor(AuthTokenInterceptor(tokenProvider, apiHost))
             .build()
         val retrofit = NetworkModule.createRetrofit(server.url("/").toString(), client)
         return NetworkUserRepository(retrofit.create())
@@ -49,7 +53,7 @@ class NetworkUserRepositoryTest {
     fun sendsTheIdTokenInTheAuthorizationHeader() = runTest {
         enqueueProfile()
 
-        repository(token = "test-id-token").getMe()
+        repository(tokenProvider = { "test-id-token" }).getMe()
 
         val request = server.takeRequest()
         assertEquals("/api/me", request.url.encodedPath)
@@ -60,9 +64,27 @@ class NetworkUserRepositoryTest {
     fun sendsNoAuthorizationHeaderWithoutAToken() = runTest {
         enqueueProfile()
 
-        repository(token = null).getMe()
+        repository(tokenProvider = { null }).getMe()
 
         assertEquals(null, server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun sendsNoTokenToAnotherHost() = runTest {
+        enqueueProfile()
+
+        repository(apiHost = "api.example.invalid").getMe()
+
+        assertEquals(null, server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun failsWhenTheIdTokenCannotBeRead() = runTest {
+        val repository = repository(tokenProvider = { throw IOException("token refresh failed") })
+
+        val result = repository.getMe()
+
+        assertTrue(result.isFailure)
     }
 
     @Test

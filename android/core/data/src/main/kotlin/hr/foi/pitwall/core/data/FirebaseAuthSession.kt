@@ -4,6 +4,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import hr.foi.pitwall.core.domain.AuthSession
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.ExecutionException
 import javax.inject.Inject
 
@@ -20,6 +21,9 @@ class FirebaseAuthSession @Inject constructor(
             Tasks.await(user.getIdToken(false)).token
         } catch (e: ExecutionException) {
             throw IOException(e.cause)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException()
         }
     }
 }
