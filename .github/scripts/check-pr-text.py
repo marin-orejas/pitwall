@@ -30,7 +30,7 @@ def branch_problems(branch):
 
 
 def body_problems(body):
-    if body.strip():
+    if body:
         return ["the pull request body must be empty: a pull request has a title only"]
     return []
 
