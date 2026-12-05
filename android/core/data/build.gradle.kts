@@ -6,6 +6,10 @@ plugins {
 val releaseBaseUrl = providers.gradleProperty("pitwall.releaseBaseUrl")
     .getOrElse("https://pitwall.invalid/")
 
+require(releaseBaseUrl.startsWith("https://") && '"' !in releaseBaseUrl) {
+    "pitwall.releaseBaseUrl must be an https:// URL"
+}
+
 android {
     buildFeatures {
         buildConfig = true
