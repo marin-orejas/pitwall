@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class EmailSignInUiState(
+internal data class EmailSignInUiState(
     val email: String = "",
     val password: String = "",
     @StringRes val emailError: Int? = null,
@@ -22,7 +22,7 @@ data class EmailSignInUiState(
 )
 
 @HiltViewModel
-class EmailSignInViewModel @Inject constructor(
+internal class EmailSignInViewModel @Inject constructor(
     private val client: EmailAuthClient,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(EmailSignInUiState())

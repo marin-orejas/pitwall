@@ -9,7 +9,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
-class FirebaseEmailAuthClient @Inject constructor(
+internal class FirebaseEmailAuthClient @Inject constructor(
     private val auth: FirebaseAuth,
 ) : EmailAuthClient {
     override suspend fun signIn(email: String, password: String): EmailAuthResult =

@@ -9,7 +9,7 @@ import hr.foi.pitwall.core.auth.AuthProvider
 
 @Module
 @InstallIn(SingletonComponent::class)
-interface EmailAuthModule {
+internal interface EmailAuthModule {
     @Binds
     @IntoSet
     fun bindAuthProvider(provider: EmailAuthProvider): AuthProvider

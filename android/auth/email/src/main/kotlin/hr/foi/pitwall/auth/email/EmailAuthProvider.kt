@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import hr.foi.pitwall.core.auth.AuthProvider
 import javax.inject.Inject
 
-class EmailAuthProvider @Inject constructor() : AuthProvider {
+internal class EmailAuthProvider @Inject constructor() : AuthProvider {
     @Composable
     override fun Content(onSignedIn: () -> Unit, modifier: Modifier) {
         EmailSignInRoute(onSignedIn = onSignedIn, modifier = modifier)
