@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="email_auth_email_label">E-mail</string>
+    <string name="email_auth_password_label">Lozinka</string>
+    <string name="email_auth_sign_in">Prijavi se</string>
+    <string name="email_auth_register">Registriraj se</string>
+    <string name="email_auth_invalid_email">Unesi ispravnu e-mail adresu.</string>
+    <string name="email_auth_password_too_short">Lozinka mora imati barem 6 znakova.</string>
+    <string name="email_auth_weak_password">Lozinka je preslaba.</string>
+    <string name="email_auth_invalid_credentials">Pogrešan e-mail ili lozinka.</string>
+    <string name="email_auth_account_exists">Račun s tim e-mailom već postoji.</string>
+    <string name="email_auth_failed">Prijava nije uspjela. Provjeri vezu i pokušaj ponovno.</string>
+</resources>
