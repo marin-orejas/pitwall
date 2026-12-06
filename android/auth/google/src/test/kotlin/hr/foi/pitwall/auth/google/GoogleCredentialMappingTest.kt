@@ -9,6 +9,7 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +27,13 @@ class GoogleCredentialMappingTest {
             .build()
 
         assertEquals(GoogleCredentialResult.Token(idToken), credential.toGoogleCredentialResult())
+    }
+
+    @Test
+    fun hidesTheIdTokenInToString() {
+        val text = GoogleCredentialResult.Token("google-id-token").toString()
+
+        assertFalse(text.contains("google-id-token"))
     }
 
     @Test
