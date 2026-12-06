@@ -9,5 +9,5 @@
     <string name="email_auth_weak_password">Lozinka je preslaba.</string>
     <string name="email_auth_invalid_credentials">Pogrešan e-mail ili lozinka.</string>
     <string name="email_auth_account_exists">Račun s tim e-mailom već postoji.</string>
-    <string name="email_auth_failed">Prijava nije uspjela. Provjeri vezu i pokušaj ponovno.</string>
+    <string name="email_auth_failed">Zahtjev nije uspio. Provjeri vezu i pokušaj ponovno.</string>
 </resources>
