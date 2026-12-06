@@ -12,9 +12,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class FirebaseEmailAuthClientTest {
+class FirebaseErrorMappingTest {
     @Test
-    fun returnsSuccess() = runTest {
+    fun returnsSuccessWhenNoErrorIsThrown() = runTest {
         val result = runAuth {}
 
         assertEquals(EmailAuthResult.Success, result)
