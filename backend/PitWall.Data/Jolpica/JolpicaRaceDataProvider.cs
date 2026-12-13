@@ -37,7 +37,8 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
         try
         {
             var body = await response.Content.ReadFromJsonAsync<ResponseDto>(JsonSerializerOptions.Web, cancellationToken);
-            return body?.MRData ?? throw Invalid("MRData");
+            var data = body?.MRData ?? throw Invalid("MRData");
+            return ParseNumber(data.Total, "total") <= PageLimit ? data : throw Invalid("total");
         }
         catch (JsonException exception)
         {
@@ -109,7 +110,7 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
     private sealed record ResponseDto(MRDataDto? MRData);
 
-    private sealed record MRDataDto(RaceTableDto? RaceTable, DriverTableDto? DriverTable);
+    private sealed record MRDataDto(string? Total, RaceTableDto? RaceTable, DriverTableDto? DriverTable);
 
     private sealed record RaceTableDto(List<RaceDto?>? Races);
 

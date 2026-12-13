@@ -205,6 +205,19 @@ public class JolpicaRaceDataProviderTests
         await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetRacesAsync(TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData("101")]
+    [InlineData("")]
+    public async Task RejectsResponseWithMoreRecordsThanLimitOrWithoutTotal(string total)
+    {
+        var response = """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"TOTAL","DriverTable":{"season":"2026","Drivers":[]}}}"""
+            .Replace("TOTAL", total, StringComparison.Ordinal);
+        using var handler = new StubJolpicaHandler().Respond(DriversPath, response);
+        var provider = Provider(handler, 2026);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetDriversAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task RejectsResponseWithoutMRData()
     {
