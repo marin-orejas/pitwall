@@ -22,6 +22,7 @@ public class JolpicaRaceDataProviderTests
 
         var race = races.Single(r => r.Round == 1);
         Assert.Equal(2026, race.Season);
+        Assert.Equal("albert_park", race.CircuitId);
         Assert.Equal("Australian Grand Prix", race.Name);
         Assert.Equal("Albert Park Grand Prix Circuit", race.CircuitName);
         Assert.Equal("Melbourne", race.Locality);
@@ -177,7 +178,7 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task RejectsRaceWithNonNumericRound()
     {
-        const string race = """{"season":"2026","round":"x","raceName":"Test Grand Prix","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
+        const string race = """{"season":"2026","round":"x","raceName":"Test Grand Prix","Circuit":{"circuitId":"test","circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
         using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
         var provider = Provider(handler, 2026);
 
@@ -187,7 +188,17 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task RejectsRaceWithoutName()
     {
-        const string race = """{"season":"2026","round":"5","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
+        const string race = """{"season":"2026","round":"5","Circuit":{"circuitId":"test","circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
+        using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
+        var provider = Provider(handler, 2026);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetRacesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RejectsRaceWithoutCircuitId()
+    {
+        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
         using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
         var provider = Provider(handler, 2026);
 
@@ -206,7 +217,7 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task RejectsSessionWithUnparsableDate()
     {
-        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"not-a-date","time":"14:00:00Z"}}""";
+        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitId":"test","circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","Qualifying":{"date":"not-a-date","time":"14:00:00Z"}}""";
         using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
         var provider = Provider(handler, 2026);
 
@@ -216,7 +227,7 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task SkipsSessionWithoutTimeAndKeepsOtherSessions()
     {
-        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","FirstPractice":{"date":"2026-05-08"},"Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
+        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitId":"test","circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","time":"13:00:00Z","FirstPractice":{"date":"2026-05-08"},"Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
         using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
         var provider = Provider(handler, 2026);
 
@@ -233,7 +244,7 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task OmitsRaceSessionWhenRaceTimeIsMissing()
     {
-        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
+        const string race = """{"season":"2026","round":"5","raceName":"Test Grand Prix","Circuit":{"circuitId":"test","circuitName":"Test Circuit","Location":{"locality":"Town","country":"Land"}},"date":"2026-05-10","Qualifying":{"date":"2026-05-09","time":"14:00:00Z"}}""";
         using var handler = new StubJolpicaHandler().Respond(RacesPath, RacesResponse(race));
         var provider = Provider(handler, 2026);
 

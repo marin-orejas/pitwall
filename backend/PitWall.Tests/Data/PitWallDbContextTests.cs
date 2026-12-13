@@ -36,7 +36,7 @@ public class PitWallDbContextTests
     }
 
     [Theory]
-    [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.Round) })]
+    [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.CircuitId) })]
     [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
     public void CalendarEntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)

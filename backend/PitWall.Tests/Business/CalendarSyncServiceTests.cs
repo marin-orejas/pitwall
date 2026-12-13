@@ -11,7 +11,7 @@ namespace PitWall.Tests.Business;
 public sealed class CalendarSyncServiceTests : IDisposable
 {
     private static readonly ScheduledRace Australia = new(
-        2026, 1, "Australian Grand Prix", "Albert Park Grand Prix Circuit", "Melbourne", "Australia",
+        2026, "albert_park", 1, "Australian Grand Prix", "Albert Park Grand Prix Circuit", "Melbourne", "Australia",
         [
             new ScheduledSession(SessionType.FirstPractice, Utc(2026, 3, 6, 1, 30)),
             new ScheduledSession(SessionType.SecondPractice, Utc(2026, 3, 6, 5, 0)),
@@ -21,7 +21,7 @@ public sealed class CalendarSyncServiceTests : IDisposable
         ]);
 
     private static readonly ScheduledRace China = new(
-        2026, 2, "Chinese Grand Prix", "Shanghai International Circuit", "Shanghai", "China",
+        2026, "shanghai", 2, "Chinese Grand Prix", "Shanghai International Circuit", "Shanghai", "China",
         [
             new ScheduledSession(SessionType.FirstPractice, Utc(2026, 3, 13, 3, 30)),
             new ScheduledSession(SessionType.SprintQualifying, Utc(2026, 3, 13, 7, 30)),
@@ -31,7 +31,7 @@ public sealed class CalendarSyncServiceTests : IDisposable
         ]);
 
     private static readonly ScheduledRace LasVegas = new(
-        2026, 21, "Las Vegas Grand Prix", "Las Vegas Strip Street Circuit", "Las Vegas", "USA",
+        2026, "vegas", 21, "Las Vegas Grand Prix", "Las Vegas Strip Street Circuit", "Las Vegas", "USA",
         [
             new ScheduledSession(SessionType.FirstPractice, Utc(2026, 11, 20, 0, 30)),
             new ScheduledSession(SessionType.SecondPractice, Utc(2026, 11, 20, 4, 0)),
@@ -163,6 +163,26 @@ public sealed class CalendarSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RenumberedRoundUpdatesSameRaceWithoutDuplicate()
+    {
+        provider.Races = [Australia, China, LasVegas];
+        await SyncAsync();
+        var before = await ReadRacesAsync();
+        provider.Races = [Australia, LasVegas with { Round = 2 }];
+
+        await SyncAsync();
+
+        var after = await ReadRacesAsync();
+        Assert.Equal(3, after.Count);
+        var vegasBefore = before.Single(r => r.CircuitId == "vegas");
+        var vegasAfter = after.Single(r => r.CircuitId == "vegas");
+        Assert.Equal(vegasBefore.Id, vegasAfter.Id);
+        Assert.Equal(2, vegasAfter.Round);
+        Assert.Equal("Las Vegas Grand Prix", vegasAfter.Name);
+        Assert.Equal("Chinese Grand Prix", after.Single(r => r.CircuitId == "shanghai").Name);
+    }
+
+    [Fact]
     public async Task ThrowsAndKeepsPreviousDataWhenRacesCallFails()
     {
         provider.Races = [Australia];
@@ -224,11 +244,11 @@ public sealed class CalendarSyncServiceTests : IDisposable
     {
         var savedRaces = await ReadRacesAsync();
         Assert.Equal(
-            races.OrderBy(r => r.Round).Select(r => (r.Season, r.Round, r.Name, r.CircuitName, r.Locality, r.Country)),
-            savedRaces.Select(r => (r.Season, r.Round, r.Name, r.CircuitName, r.Locality, r.Country)));
+            races.OrderBy(r => r.Round).Select(r => (r.Season, r.CircuitId, r.Round, r.Name, r.CircuitName, r.Locality, r.Country)),
+            savedRaces.Select(r => (r.Season, r.CircuitId, r.Round, r.Name, r.CircuitName, r.Locality, r.Country)));
         foreach (var expected in races)
         {
-            var saved = savedRaces.Single(r => r.Season == expected.Season && r.Round == expected.Round);
+            var saved = savedRaces.Single(r => r.Season == expected.Season && r.CircuitId == expected.CircuitId);
             Assert.Equal(
                 expected.Sessions.OrderBy(s => s.Type),
                 saved.Sessions.Select(s => new ScheduledSession(s.Type, s.StartsAt)).OrderBy(s => s.Type));

@@ -17,7 +17,7 @@ namespace PitWall.Tests.Business;
 public sealed class RaceSyncJobTests : IAsyncDisposable
 {
     private static readonly ScheduledRace LasVegas = new(
-        2026, 21, "Las Vegas Grand Prix", "Las Vegas Strip Street Circuit", "Las Vegas", "USA",
+        2026, "vegas", 21, "Las Vegas Grand Prix", "Las Vegas Strip Street Circuit", "Las Vegas", "USA",
         [
             new ScheduledSession(SessionType.FirstPractice, Utc(2026, 11, 20, 0, 30)),
             new ScheduledSession(SessionType.SecondPractice, Utc(2026, 11, 20, 4, 0)),

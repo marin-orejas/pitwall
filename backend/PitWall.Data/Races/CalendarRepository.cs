@@ -25,12 +25,13 @@ public class CalendarRepository(PitWallDbContext db)
 
         foreach (var scheduled in races)
         {
-            var race = existing.Find(r => r.Season == scheduled.Season && r.Round == scheduled.Round);
+            var race = existing.Find(r => r.Season == scheduled.Season && r.CircuitId == scheduled.CircuitId);
             if (race is null)
             {
                 race = new Race
                 {
                     Season = scheduled.Season,
+                    CircuitId = scheduled.CircuitId,
                     Round = scheduled.Round,
                     Name = scheduled.Name,
                     CircuitName = scheduled.CircuitName,
@@ -42,6 +43,7 @@ public class CalendarRepository(PitWallDbContext db)
             }
             else
             {
+                race.Round = scheduled.Round;
                 race.Name = scheduled.Name;
                 race.CircuitName = scheduled.CircuitName;
                 race.Locality = scheduled.Locality;

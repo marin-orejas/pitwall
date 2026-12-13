@@ -4,6 +4,7 @@ namespace PitWall.Data.Races;
 
 public record ScheduledRace(
     int Season,
+    string CircuitId,
     int Round,
     string Name,
     string CircuitName,

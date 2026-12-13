@@ -3,10 +3,13 @@ namespace PitWall.Data.Entities;
 public class Race
 {
     public const int NameMaxLength = 100;
+    public const int CircuitIdMaxLength = 64;
 
     public int Id { get; set; }
 
     public int Season { get; set; }
+
+    public required string CircuitId { get; set; }
 
     public int Round { get; set; }
 

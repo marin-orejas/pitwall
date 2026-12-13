@@ -17,7 +17,8 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
     {
         modelBuilder.Entity<Race>(race =>
         {
-            race.HasIndex(r => new { r.Season, r.Round }).IsUnique();
+            race.HasIndex(r => new { r.Season, r.CircuitId }).IsUnique();
+            race.Property(r => r.CircuitId).HasMaxLength(Race.CircuitIdMaxLength);
             race.Property(r => r.Name).HasMaxLength(Race.NameMaxLength);
             race.Property(r => r.CircuitName).HasMaxLength(Race.NameMaxLength);
             race.Property(r => r.Locality).HasMaxLength(Race.NameMaxLength);

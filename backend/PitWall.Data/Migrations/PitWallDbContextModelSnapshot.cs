@@ -73,6 +73,11 @@ namespace PitWall.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CircuitId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("CircuitName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -101,7 +106,7 @@ namespace PitWall.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Season", "Round")
+                    b.HasIndex("Season", "CircuitId")
                         .IsUnique();
 
                     b.ToTable("Races");

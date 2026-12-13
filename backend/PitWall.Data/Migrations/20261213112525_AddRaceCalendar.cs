@@ -37,6 +37,7 @@ namespace PitWall.Data.Migrations
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     Season = table.Column<int>(type: "integer", nullable: false),
+                    CircuitId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     Round = table.Column<int>(type: "integer", nullable: false),
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     CircuitName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
@@ -76,9 +77,9 @@ namespace PitWall.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Races_Season_Round",
+                name: "IX_Races_Season_CircuitId",
                 table: "Races",
-                columns: new[] { "Season", "Round" },
+                columns: new[] { "Season", "CircuitId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

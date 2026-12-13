@@ -58,6 +58,7 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
         return new ScheduledRace(
             ParseNumber(race.Season, "season"),
+            Required(race.Circuit?.CircuitId, "Circuit.circuitId", Race.CircuitIdMaxLength),
             ParseNumber(race.Round, "round"),
             Required(race.RaceName, "raceName", Race.NameMaxLength),
             Required(race.Circuit?.CircuitName, "Circuit.circuitName", Race.NameMaxLength),
@@ -126,7 +127,7 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
         SessionDto? Sprint,
         SessionDto? Qualifying);
 
-    private sealed record CircuitDto(string? CircuitName, LocationDto? Location);
+    private sealed record CircuitDto(string? CircuitId, string? CircuitName, LocationDto? Location);
 
     private sealed record LocationDto(string? Locality, string? Country);
 
