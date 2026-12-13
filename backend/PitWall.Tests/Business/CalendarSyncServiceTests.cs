@@ -163,6 +163,66 @@ public sealed class CalendarSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MarksRaceMissingFromSourceAsCancelled()
+    {
+        provider.Races = [Australia, China];
+        await SyncAsync();
+        provider.Races = [Australia];
+
+        await SyncAsync();
+
+        var races = await ReadRacesAsync();
+        Assert.Equal(2, races.Count);
+        Assert.False(races.Single(r => r.CircuitId == "albert_park").IsCancelled);
+        Assert.True(races.Single(r => r.CircuitId == "shanghai").IsCancelled);
+    }
+
+    [Fact]
+    public async Task RestoresCancelledRaceWhenItReturns()
+    {
+        provider.Races = [Australia, China];
+        await SyncAsync();
+        await MarkCancelledAsync("shanghai");
+
+        await SyncAsync();
+
+        var races = await ReadRacesAsync();
+        Assert.All(races, r => Assert.False(r.IsCancelled));
+    }
+
+    [Fact]
+    public async Task DoesNotCancelRacesOfSeasonMissingFromResponse()
+    {
+        provider.Races = [Australia with { Season = 2025 }, Australia, China];
+        await SyncAsync();
+        provider.Races = [Australia];
+
+        await SyncAsync();
+
+        var races = await ReadRacesAsync();
+        Assert.False(races.Single(r => r.Season == 2025).IsCancelled);
+        Assert.False(races.Single(r => r.Season == 2026 && r.CircuitId == "albert_park").IsCancelled);
+        Assert.True(races.Single(r => r.CircuitId == "shanghai").IsCancelled);
+    }
+
+    [Fact]
+    public async Task KeepsAllRacesWhenSourceReturnsNoRaces()
+    {
+        provider.Races = [Australia, China];
+        await SyncAsync();
+        provider.Races = [Australia];
+        await SyncAsync();
+        provider.Races = [];
+
+        await SyncAsync();
+
+        var races = await ReadRacesAsync();
+        Assert.Equal(2, races.Count);
+        Assert.False(races.Single(r => r.CircuitId == "albert_park").IsCancelled);
+        Assert.True(races.Single(r => r.CircuitId == "shanghai").IsCancelled);
+    }
+
+    [Fact]
     public async Task RenumberedRoundUpdatesSameRaceWithoutDuplicate()
     {
         provider.Races = [Australia, China, LasVegas];
@@ -231,6 +291,14 @@ public sealed class CalendarSyncServiceTests : IDisposable
         await using var db = NewContext();
         return await db.Races.AsNoTracking().Include(r => r.Sessions).OrderBy(r => r.Round)
             .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task MarkCancelledAsync(string circuitId)
+    {
+        await using var db = NewContext();
+        var race = await db.Races.SingleAsync(r => r.CircuitId == circuitId, TestContext.Current.CancellationToken);
+        race.IsCancelled = true;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task<List<Driver>> ReadDriversAsync()

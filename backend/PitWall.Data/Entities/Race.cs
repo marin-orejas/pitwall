@@ -21,5 +21,7 @@ public class Race
 
     public required string Country { get; set; }
 
+    public bool IsCancelled { get; set; }
+
     public List<Session> Sessions { get; set; } = [];
 }

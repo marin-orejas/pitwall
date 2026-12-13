@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import hr.foi.pitwall.core.domain.AuthSession
-import hr.foi.pitwall.core.domain.UserProfile
 import hr.foi.pitwall.core.domain.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +17,7 @@ sealed interface SessionUiState {
 
     data class SignedOut(@StringRes val errorMessage: Int? = null) : SessionUiState
 
-    data class SignedIn(val profile: UserProfile) : SessionUiState
+    data object SignedIn : SessionUiState
 }
 
 @HiltViewModel
@@ -45,7 +44,7 @@ class SessionViewModel @Inject constructor(
         _uiState.value = SessionUiState.Loading
         viewModelScope.launch {
             userRepository.getMe()
-                .onSuccess { _uiState.value = SessionUiState.SignedIn(it) }
+                .onSuccess { _uiState.value = SessionUiState.SignedIn }
                 .onFailure {
                     authSession.signOut()
                     _uiState.value = SessionUiState.SignedOut(R.string.sign_in_failed)

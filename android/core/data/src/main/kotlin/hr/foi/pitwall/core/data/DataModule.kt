@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import hr.foi.pitwall.core.domain.AuthSession
+import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.UserRepository
 
 @Module
@@ -14,6 +15,9 @@ import hr.foi.pitwall.core.domain.UserRepository
 interface DataModule {
     @Binds
     fun bindUserRepository(repository: NetworkUserRepository): UserRepository
+
+    @Binds
+    fun bindRaceRepository(repository: NetworkRaceRepository): RaceRepository
 
     @Binds
     fun bindAuthSession(session: FirebaseAuthSession): AuthSession
