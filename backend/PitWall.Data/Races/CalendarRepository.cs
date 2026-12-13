@@ -48,9 +48,15 @@ public class CalendarRepository(PitWallDbContext db)
                 race.CircuitName = scheduled.CircuitName;
                 race.Locality = scheduled.Locality;
                 race.Country = scheduled.Country;
+                race.IsCancelled = false;
             }
 
             SaveSessions(race, scheduled.Sessions);
+        }
+
+        foreach (var race in existing.Where(r => !races.Any(s => s.Season == r.Season && s.CircuitId == r.CircuitId)))
+        {
+            race.IsCancelled = true;
         }
     }
 

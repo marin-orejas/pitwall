@@ -88,6 +88,9 @@ namespace PitWall.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Locality")
                         .IsRequired()
                         .HasMaxLength(100)
