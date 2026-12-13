@@ -17,7 +17,8 @@ public static class DataServiceCollectionExtensions
         services
             .AddDbContext<PitWallDbContext>((provider, options) =>
                 options.UseNpgsql(GetConnectionString(provider.GetRequiredService<IConfiguration>())))
-            .AddScoped<UserRepository>();
+            .AddScoped<UserRepository>()
+            .AddScoped<CalendarRepository>();
 
         services.AddOptions<JolpicaOptions>()
             .BindConfiguration(JolpicaOptions.SectionName)
