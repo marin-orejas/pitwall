@@ -10,5 +10,6 @@ public static class BusinessServiceCollectionExtensions
         services
             .AddScoped<UserService>()
             .AddScoped<CalendarSyncService>()
+            .AddScoped<RaceService>()
             .AddHostedService<RaceSyncJob>();
 }
