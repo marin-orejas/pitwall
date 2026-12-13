@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.domain.RaceSession
-import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.SessionType
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
@@ -137,7 +136,6 @@ private fun RaceDetailScreenPreview() {
                     circuitName = "Shanghai International Circuit",
                     locality = "Shanghai",
                     country = "China",
-                    status = RaceStatus.Upcoming,
                     sessions = listOf(
                         RaceSession(SessionType.SprintQualifying, Instant.parse("2026-03-13T07:30:00Z")),
                         RaceSession(SessionType.Sprint, Instant.parse("2026-03-14T03:00:00Z")),

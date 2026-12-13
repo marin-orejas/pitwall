@@ -2,7 +2,6 @@ package hr.foi.pitwall.feature.races
 
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceSession
-import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.SessionType
@@ -46,7 +45,6 @@ class RaceDetailViewModelTest {
         circuitName = name,
         locality = name,
         country = name,
-        status = RaceStatus.Upcoming,
         sessions = listOf(RaceSession(SessionType.Race, Instant.parse("2026-11-22T04:00:00Z"))),
     )
 

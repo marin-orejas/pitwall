@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.RaceSession
-import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.SessionType
 import java.time.Instant
@@ -37,7 +36,6 @@ class RaceDetailScreenTest {
         circuitName = "Shanghai International Circuit",
         locality = "Shanghai",
         country = "China",
-        status = RaceStatus.Upcoming,
         sessions = listOf(
             RaceSession(SessionType.FirstPractice, Instant.parse("2026-03-13T03:30:00Z")),
             RaceSession(SessionType.SprintQualifying, Instant.parse("2026-03-13T07:30:00Z")),

@@ -39,6 +39,5 @@ data class RaceWeekend(
     val circuitName: String,
     val locality: String,
     val country: String,
-    val status: RaceStatus,
     val sessions: List<RaceSession>,
 )

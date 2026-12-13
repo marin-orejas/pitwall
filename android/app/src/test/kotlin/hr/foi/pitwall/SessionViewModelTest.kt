@@ -55,18 +55,18 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun opensHomeWhenAlreadySignedIn() = runTest {
+    fun staysSignedInWhenAlreadySignedIn() = runTest {
         val session = FakeAuthSession(signedIn = true)
         val repository = FakeUserRepository(Result.success(profile))
 
         val viewModel = SessionViewModel(session, repository)
         advanceUntilIdle()
 
-        assertEquals(SessionUiState.SignedIn(profile), viewModel.uiState.value)
+        assertEquals(SessionUiState.SignedIn, viewModel.uiState.value)
     }
 
     @Test
-    fun opensHomeAfterSignIn() = runTest {
+    fun signsInAfterSignIn() = runTest {
         val session = FakeAuthSession(signedIn = false)
         val repository = FakeUserRepository(Result.success(profile))
         val viewModel = SessionViewModel(session, repository)
@@ -76,7 +76,7 @@ class SessionViewModelTest {
         viewModel.onSignedIn()
         advanceUntilIdle()
 
-        assertEquals(SessionUiState.SignedIn(profile), viewModel.uiState.value)
+        assertEquals(SessionUiState.SignedIn, viewModel.uiState.value)
     }
 
     @Test
