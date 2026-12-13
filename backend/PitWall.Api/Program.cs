@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using PitWall.Api.Authentication;
 using PitWall.Business;
 using PitWall.Data;
@@ -8,7 +9,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPitWallData();
 builder.Services.AddPitWallBusiness();
 builder.Services.AddFirebaseAuthentication();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
