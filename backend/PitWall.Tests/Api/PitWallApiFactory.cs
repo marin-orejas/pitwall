@@ -12,7 +12,7 @@ using PitWall.Data;
 
 namespace PitWall.Tests.Api;
 
-public sealed class PitWallApiFactory : WebApplicationFactory<Program>
+public sealed class PitWallApiFactory : PitWallHostFactory
 {
     private readonly SqliteConnection connection = new("DataSource=:memory:");
 
@@ -27,6 +27,7 @@ public sealed class PitWallApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         connection.Open();
+        base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<PitWallDbContext>>();

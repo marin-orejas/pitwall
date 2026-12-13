@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PitWall.Data;
 using PitWall.Data.Entities;
+using PitWall.Tests.Api;
 
 namespace PitWall.Tests.Data;
 
@@ -13,7 +14,7 @@ public class PitWallDbContextTests
     [Fact]
     public void ResolvesWithNpgsqlProvider()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
 
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
@@ -24,7 +25,7 @@ public class PitWallDbContextTests
     [Fact]
     public void UserFirebaseUidIsUnique()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
@@ -40,7 +41,7 @@ public class PitWallDbContextTests
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
     public void CalendarEntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
         var entityType = scope.ServiceProvider.GetRequiredService<PitWallDbContext>().Model.FindEntityType(entity)!;
 
@@ -53,7 +54,7 @@ public class PitWallDbContextTests
     [Fact]
     public void SessionTypeIsStoredAsText()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
@@ -67,7 +68,7 @@ public class PitWallDbContextTests
     [InlineData("")]
     public void ThrowsWithKeyNameWhenConnectionStringIsMissing(string? connectionString)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, connectionString).Services.CreateScope();
 
         var exception = Assert.Throws<InvalidOperationException>(

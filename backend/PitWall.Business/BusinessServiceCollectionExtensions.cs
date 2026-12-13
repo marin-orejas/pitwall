@@ -9,5 +9,6 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddPitWallBusiness(this IServiceCollection services) =>
         services
             .AddScoped<UserService>()
-            .AddScoped<CalendarSyncService>();
+            .AddScoped<CalendarSyncService>()
+            .AddHostedService<RaceSyncJob>();
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PitWall.Data.Jolpica;
 using PitWall.Data.Races;
+using PitWall.Tests.Api;
 
 namespace PitWall.Tests.Data;
 
@@ -42,7 +43,7 @@ public class JolpicaRegistrationTests
     }
 
     private static WebApplicationFactory<Program> WithSeason(string? season) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host => host.ConfigureAppConfiguration((_, configuration) =>
+        new PitWallHostFactory().WithWebHostBuilder(host => host.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:PitWall"] = "Host=localhost;Database=pitwall_test",
