@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="races_calendar_title">Kalendar sezone</string>
+    <string name="races_load_failed">Podaci se ne mogu učitati. Provjeri vezu i pokušaj ponovno.</string>
+    <string name="races_retry">Pokušaj ponovno</string>
+    <string name="races_calendar_empty">Kalendar sezone još nije dostupan.</string>
+    <string name="races_round">%1$d. kolo</string>
+    <string name="races_round_place">%1$d. kolo · %2$s, %3$s</string>
+    <string name="races_circuit_place">%1$s · %2$s, %3$s</string>
+    <string name="races_status_upcoming">Nadolazeći</string>
+    <string name="races_status_completed">Odvožen</string>
+    <string name="races_next_weekend">Idući vikend</string>
+    <string name="races_time_unknown">Vrijeme još nije objavljeno</string>
+    <string name="races_back">Natrag</string>
+    <string name="races_sessions_title">Sesije (lokalno vrijeme)</string>
+    <string name="races_main_qualifying_note">Glavne kvalifikacije · početak zaključava prognozu</string>
+    <string name="races_session_first_practice">1. trening</string>
+    <string name="races_session_second_practice">2. trening</string>
+    <string name="races_session_third_practice">3. trening</string>
+    <string name="races_session_sprint_qualifying">Sprint kvalifikacije</string>
+    <string name="races_session_sprint">Sprint</string>
+    <string name="races_session_qualifying">Kvalifikacije</string>
+    <string name="races_session_race">Utrka</string>
+</resources>
