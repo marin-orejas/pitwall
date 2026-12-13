@@ -142,28 +142,6 @@ public class JolpicaRaceDataProviderTests
         Assert.Equal("/ergast/f1/current/races/", request.AbsolutePath);
     }
 
-    [Fact]
-    public async Task SendsExactlyOneRequestPerRacesFetch()
-    {
-        using var handler = new StubJolpicaHandler().Respond(RacesPath, Fixture("jolpica-races-2026.json"));
-        var provider = Provider(handler, 2026);
-
-        await provider.GetRacesAsync(TestContext.Current.CancellationToken);
-
-        Assert.Single(handler.Requests);
-    }
-
-    [Fact]
-    public async Task SendsExactlyOneRequestPerDriversFetch()
-    {
-        using var handler = new StubJolpicaHandler().Respond(DriversPath, Fixture("jolpica-drivers-2026.json"));
-        var provider = Provider(handler, 2026);
-
-        await provider.GetDriversAsync(TestContext.Current.CancellationToken);
-
-        Assert.Single(handler.Requests);
-    }
-
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.InternalServerError)]

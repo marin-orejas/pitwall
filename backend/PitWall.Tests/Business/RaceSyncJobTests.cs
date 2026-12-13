@@ -56,8 +56,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await job.StopAsync(timeout.Token);
+        await StopJobAsync();
         job.Dispose();
         await services.DisposeAsync();
         await connection.DisposeAsync();
@@ -76,22 +75,34 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task SyncsAgainOnlyAfterSyncInterval()
+    public async Task DoesNotSyncBeforeSyncInterval()
     {
         provider.Races = [LasVegas];
         provider.Drivers = [Norris];
         await job.StartAsync(TestContext.Current.CancellationToken);
         await saves.Count.WaitForAsync(1);
         await clock.Timers.WaitForAsync(1);
-        var callsAfterStart = provider.RacesCalls.Count;
 
         clock.Advance(RaceSyncJob.SyncInterval - TimeSpan.FromHours(1));
-        var callsBeforeInterval = provider.RacesCalls.Count;
-        clock.Advance(TimeSpan.FromHours(1));
-        await saves.Count.WaitForAsync(2);
+        await StopJobAsync();
 
-        Assert.Equal(1, callsAfterStart);
-        Assert.Equal(1, callsBeforeInterval);
+        Assert.Equal(1, provider.RacesCalls.Count);
+        Assert.Equal(1, saves.Count.Count);
+    }
+
+    [Fact]
+    public async Task SyncsAgainAfterSyncInterval()
+    {
+        provider.Races = [LasVegas];
+        provider.Drivers = [Norris];
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await saves.Count.WaitForAsync(1);
+        await clock.Timers.WaitForAsync(1);
+
+        clock.Advance(RaceSyncJob.SyncInterval);
+        await saves.Count.WaitForAsync(2);
+        await StopJobAsync();
+
         Assert.Equal(2, provider.RacesCalls.Count);
     }
 
@@ -170,6 +181,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         await clock.Timers.WaitForAsync(1);
 
         clock.Advance(RaceSyncJob.SyncInterval - TimeSpan.FromHours(1));
+        await StopJobAsync();
 
         Assert.Equal(1, provider.RacesCalls.Count);
         Assert.Equal(1, logger.Errors.Count);
@@ -183,13 +195,18 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         await job.StartAsync(TestContext.Current.CancellationToken);
         await saves.Count.WaitForAsync(1);
         await clock.Timers.WaitForAsync(1);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        await job.StopAsync(timeout.Token);
+        await StopJobAsync();
 
         Assert.True(job.ExecuteTask!.IsCompleted);
         Assert.False(job.ExecuteTask.IsFaulted);
         Assert.DoesNotContain(logger.Entries, e => e.Level >= LogLevel.Error);
+    }
+
+    private async Task StopJobAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await job.StopAsync(timeout.Token);
     }
 
     private PitWallDbContext NewContext() =>
