@@ -35,6 +35,34 @@ public class PitWallDbContextTests
     }
 
     [Theory]
+    [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.Round) })]
+    [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
+    [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
+    public void CalendarEntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        var entityType = scope.ServiceProvider.GetRequiredService<PitWallDbContext>().Model.FindEntityType(entity)!;
+
+        var index = entityType.FindIndex(properties.Select(p => entityType.FindProperty(p)!).ToList());
+
+        Assert.NotNull(index);
+        Assert.True(index.IsUnique);
+    }
+
+    [Fact]
+    public void SessionTypeIsStoredAsText()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
+
+        var type = context.Model.FindEntityType(typeof(Session))!.FindProperty(nameof(Session.Type))!;
+
+        Assert.Equal(typeof(string), type.GetProviderClrType());
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     public void ThrowsWithKeyNameWhenConnectionStringIsMissing(string? connectionString)
