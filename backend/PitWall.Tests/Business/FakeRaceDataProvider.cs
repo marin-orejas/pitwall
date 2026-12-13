@@ -4,21 +4,35 @@ namespace PitWall.Tests.Business;
 
 public sealed class FakeRaceDataProvider : IRaceDataProvider
 {
-    public IReadOnlyList<ScheduledRace> Races { get; set; } = [];
+    private volatile IReadOnlyList<ScheduledRace> races = [];
+    private volatile IReadOnlyList<SeasonDriver> drivers = [];
+    private volatile Exception? racesError;
+    private volatile Exception? driversError;
 
-    public IReadOnlyList<SeasonDriver> Drivers { get; set; } = [];
+    public IReadOnlyList<ScheduledRace> Races { get => races; set => races = value; }
 
-    public Exception? RacesError { get; set; }
+    public IReadOnlyList<SeasonDriver> Drivers { get => drivers; set => drivers = value; }
 
-    public Exception? DriversError { get; set; }
+    public Exception? RacesError { get => racesError; set => racesError = value; }
 
-    public Task<IReadOnlyList<ScheduledRace>> GetRacesAsync(CancellationToken cancellationToken) =>
-        RacesError is null
+    public Exception? DriversError { get => driversError; set => driversError = value; }
+
+    public EventCounter RacesCalls { get; } = new();
+
+    public Task<IReadOnlyList<ScheduledRace>> GetRacesAsync(CancellationToken cancellationToken)
+    {
+        RacesCalls.Increment();
+        var error = RacesError;
+        return error is null
             ? Task.FromResult(Races)
-            : Task.FromException<IReadOnlyList<ScheduledRace>>(RacesError);
+            : Task.FromException<IReadOnlyList<ScheduledRace>>(error);
+    }
 
-    public Task<IReadOnlyList<SeasonDriver>> GetDriversAsync(CancellationToken cancellationToken) =>
-        DriversError is null
+    public Task<IReadOnlyList<SeasonDriver>> GetDriversAsync(CancellationToken cancellationToken)
+    {
+        var error = DriversError;
+        return error is null
             ? Task.FromResult(Drivers)
-            : Task.FromException<IReadOnlyList<SeasonDriver>>(DriversError);
+            : Task.FromException<IReadOnlyList<SeasonDriver>>(error);
+    }
 }
