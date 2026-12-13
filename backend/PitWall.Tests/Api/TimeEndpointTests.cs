@@ -15,7 +15,7 @@ public class TimeEndpointTests
     public async Task GetTimeReturnsServerUtcTime()
     {
         var now = new DateTimeOffset(2026, 11, 22, 4, 0, 0, TimeSpan.Zero);
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var client = factory.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
@@ -32,7 +32,7 @@ public class TimeEndpointTests
     [Fact]
     public void SystemTimeProviderIsRegistered()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
 
         var timeProvider = factory.Services.GetRequiredService<TimeProvider>();
 

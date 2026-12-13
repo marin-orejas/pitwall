@@ -16,7 +16,7 @@ public class AuthenticationTests
     [Fact]
     public void JwtBearerValidatesFirebaseIssuerAndAudience()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
 
         var options = factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
             .Get(JwtBearerDefaults.AuthenticationScheme);
@@ -40,7 +40,7 @@ public class AuthenticationTests
     [InlineData("")]
     public void StartFailsWithoutFirebaseProjectId(string? projectId)
     {
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        using var factory = new PitWallHostFactory().WithWebHostBuilder(host =>
             host.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Firebase:ProjectId"] = projectId })));
 
@@ -52,7 +52,7 @@ public class AuthenticationTests
     [Fact]
     public async Task OpenApiDocumentDeclaresBearerScheme()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var client = factory.WithWebHostBuilder(host => host.UseEnvironment(Environments.Development)).CreateClient();
 
         var document = await client.GetFromJsonAsync<JsonElement>(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken);

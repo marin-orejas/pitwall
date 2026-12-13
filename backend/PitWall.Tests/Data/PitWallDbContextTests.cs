@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PitWall.Data;
 using PitWall.Data.Entities;
+using PitWall.Tests.Api;
 
 namespace PitWall.Tests.Data;
 
@@ -13,7 +14,7 @@ public class PitWallDbContextTests
     [Fact]
     public void ResolvesWithNpgsqlProvider()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
 
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
@@ -24,7 +25,7 @@ public class PitWallDbContextTests
     [Fact]
     public void UserFirebaseUidIsUnique()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
@@ -35,11 +36,39 @@ public class PitWallDbContextTests
     }
 
     [Theory]
+    [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.CircuitId) })]
+    [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
+    [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
+    public void CalendarEntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
+    {
+        using var factory = new PitWallHostFactory();
+        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        var entityType = scope.ServiceProvider.GetRequiredService<PitWallDbContext>().Model.FindEntityType(entity)!;
+
+        var index = entityType.FindIndex(properties.Select(p => entityType.FindProperty(p)!).ToList());
+
+        Assert.NotNull(index);
+        Assert.True(index.IsUnique);
+    }
+
+    [Fact]
+    public void SessionTypeIsStoredAsText()
+    {
+        using var factory = new PitWallHostFactory();
+        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
+
+        var type = context.Model.FindEntityType(typeof(Session))!.FindProperty(nameof(Session.Type))!;
+
+        Assert.Equal(typeof(string), type.GetProviderClrType());
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     public void ThrowsWithKeyNameWhenConnectionStringIsMissing(string? connectionString)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, connectionString).Services.CreateScope();
 
         var exception = Assert.Throws<InvalidOperationException>(
