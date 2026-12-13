@@ -4,12 +4,8 @@ import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceSession
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
-import kotlinx.serialization.SerializationException
-import retrofit2.HttpException
-import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 class NetworkRaceRepository @Inject constructor(
@@ -38,23 +34,9 @@ class NetworkRaceRepository @Inject constructor(
             circuitName = race.circuitName,
             locality = race.locality,
             country = race.country,
-            status = race.status,
             sessions = race.sessions.map { RaceSession(it.type, parseInstant(it.startsAt)) },
         )
     }
 
     private fun parseInstant(value: String): Instant = OffsetDateTime.parse(value).toInstant()
-
-    private suspend fun <T> apiResult(call: suspend () -> T): Result<T> =
-        try {
-            Result.success(call())
-        } catch (e: IOException) {
-            Result.failure(e)
-        } catch (e: HttpException) {
-            Result.failure(e)
-        } catch (e: SerializationException) {
-            Result.failure(e)
-        } catch (e: DateTimeParseException) {
-            Result.failure(e)
-        }
 }
