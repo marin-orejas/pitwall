@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.League
+import hr.foi.pitwall.core.ui.R as UiR
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,17 +29,19 @@ class LeaguesScreenTest {
 
     private fun setScreen(
         state: LeaguesUiState,
+        onRetry: () -> Unit = {},
         onShare: (League) -> Unit = {},
         onOpenCreate: () -> Unit = {},
+        onCloseCreate: () -> Unit = {},
         onCreate: (String) -> Unit = {},
     ) {
         composeRule.setContent {
             LeaguesScreen(
                 uiState = state,
-                onRetry = {},
+                onRetry = onRetry,
                 onShare = onShare,
                 onOpenCreate = onOpenCreate,
-                onCloseCreate = {},
+                onCloseCreate = onCloseCreate,
                 onCreate = onCreate,
             )
         }
@@ -83,6 +86,34 @@ class LeaguesScreenTest {
         setScreen(LeaguesUiState.Success(emptyList(), CreateStatus.BlankName))
 
         text(R.string.leagues_name_blank).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsThatCreatingFailed() {
+        setScreen(LeaguesUiState.Success(emptyList(), CreateStatus.Failed))
+
+        text(R.string.leagues_create_failed).assertIsDisplayed()
+    }
+
+    @Test
+    fun closesTheFormOnCancel() {
+        var closed = false
+        setScreen(LeaguesUiState.Success(emptyList(), CreateStatus.Open), onCloseCreate = { closed = true })
+
+        text(R.string.leagues_cancel).performClick()
+
+        assertEquals(true, closed)
+    }
+
+    @Test
+    fun showsErrorWithRetry() {
+        var retried = false
+        setScreen(LeaguesUiState.Error, onRetry = { retried = true })
+
+        text(UiR.string.ui_load_failed).assertIsDisplayed()
+        text(UiR.string.ui_retry).performClick()
+
+        assertEquals(true, retried)
     }
 
     @Test

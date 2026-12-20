@@ -3,6 +3,7 @@ package hr.foi.pitwall
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -42,24 +44,31 @@ fun PitWallApp(
             onSignedIn = viewModel::onSignedIn,
             modifier = modifier,
         )
-        is SessionUiState.SignedIn -> MainNavigation(modifier = modifier)
+        is SessionUiState.SignedIn -> MainTabs(modifier = modifier) { tab ->
+            when (tab) {
+                MainTab.Races -> RacesNavigation()
+                MainTab.Leagues -> LeaguesRoute()
+            }
+        }
     }
 }
 
-private enum class MainTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
+internal enum class MainTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Races(R.string.tab_races, R.drawable.ic_calendar),
     Leagues(R.string.tab_leagues, R.drawable.ic_leagues),
 }
 
 @Composable
-private fun MainNavigation(modifier: Modifier = Modifier) {
+internal fun MainTabs(
+    modifier: Modifier = Modifier,
+    content: @Composable (MainTab) -> Unit,
+) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Races) }
+    val tabStates = rememberSaveableStateHolder()
     BackHandler(enabled = selectedTab != MainTab.Races) { selectedTab = MainTab.Races }
     Column(modifier = modifier.fillMaxSize()) {
-        val contentModifier = Modifier.weight(1f)
-        when (selectedTab) {
-            MainTab.Races -> RacesNavigation(modifier = contentModifier)
-            MainTab.Leagues -> LeaguesRoute(modifier = contentModifier)
+        Box(modifier = Modifier.weight(1f)) {
+            tabStates.SaveableStateProvider(selectedTab) { content(selectedTab) }
         }
         NavigationBar(windowInsets = WindowInsets()) {
             MainTab.entries.forEach { tab ->

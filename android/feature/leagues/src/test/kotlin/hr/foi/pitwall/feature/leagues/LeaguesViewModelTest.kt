@@ -40,7 +40,9 @@ class LeaguesViewModelTest {
             createdNames += name
             createGate?.await()
             createFailure?.let { return Result.failure(it) }
-            return Result.success(League(id = 10, name = name, inviteCode = "WXYZ6789"))
+            val league = League(id = 10, name = name, inviteCode = "WXYZ6789")
+            leagues = leagues.map { listOf(league) + it }
+            return Result.success(league)
         }
     }
 
@@ -79,7 +81,7 @@ class LeaguesViewModelTest {
     }
 
     @Test
-    fun addsTheCreatedLeagueAndClosesTheForm() = runTest {
+    fun showsTheNewListAndClosesTheFormAfterCreating() = runTest {
         val viewModel = loadedViewModel()
         viewModel.openCreate()
 
@@ -87,7 +89,7 @@ class LeaguesViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("Faks"), repository.createdNames)
-        assertEquals(LeaguesUiState.Success(listOf(office, created)), viewModel.uiState.value)
+        assertEquals(LeaguesUiState.Success(listOf(created, office)), viewModel.uiState.value)
     }
 
     @Test

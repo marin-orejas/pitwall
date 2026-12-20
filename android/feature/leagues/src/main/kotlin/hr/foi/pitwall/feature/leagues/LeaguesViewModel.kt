@@ -67,7 +67,7 @@ internal class LeaguesViewModel @Inject constructor(
         setCreateStatus(CreateStatus.Creating)
         viewModelScope.launch {
             leagueRepository.createLeague(name.trim()).fold(
-                onSuccess = { league -> _uiState.value = LeaguesUiState.Success(state.leagues + league) },
+                onSuccess = { load() },
                 onFailure = { setCreateStatus(CreateStatus.Failed) },
             )
         }
