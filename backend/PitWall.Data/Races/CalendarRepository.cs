@@ -79,10 +79,16 @@ public class CalendarRepository(PitWallDbContext db)
 
     private async Task SaveDriversAsync(IReadOnlyList<SeasonDriver> drivers, CancellationToken cancellationToken)
     {
-        var ids = drivers.Select(d => d.JolpicaId).ToList();
-        var existing = await db.Drivers
-            .Where(d => ids.Contains(d.JolpicaId))
-            .ToDictionaryAsync(d => d.JolpicaId, cancellationToken);
+        if (drivers.Count == 0)
+        {
+            return;
+        }
+
+        var existing = await db.Drivers.ToDictionaryAsync(d => d.JolpicaId, cancellationToken);
+        foreach (var driver in existing.Values)
+        {
+            driver.IsActive = false;
+        }
 
         foreach (var scheduled in drivers)
         {
@@ -108,6 +114,8 @@ public class CalendarRepository(PitWallDbContext db)
                 db.Drivers.Add(driver);
                 existing.Add(driver.JolpicaId, driver);
             }
+
+            driver.IsActive = true;
         }
     }
 }

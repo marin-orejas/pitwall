@@ -45,10 +45,31 @@ class RaceDetailScreenTest {
         ),
     )
 
-    private fun setScreen(state: RaceDetailUiState, onBack: () -> Unit = {}, onRetry: () -> Unit = {}) {
+    private fun setScreen(
+        state: RaceDetailUiState,
+        onBack: () -> Unit = {},
+        onRetry: () -> Unit = {},
+        onPredictionClick: () -> Unit = {},
+    ) {
         composeRule.setContent {
-            RaceDetailScreen(uiState = state, zone = zagreb, onBack = onBack, onRetry = onRetry)
+            RaceDetailScreen(
+                uiState = state,
+                zone = zagreb,
+                onBack = onBack,
+                onRetry = onRetry,
+                onPredictionClick = onPredictionClick,
+            )
         }
+    }
+
+    @Test
+    fun opensThePrediction() {
+        var opened = false
+        setScreen(RaceDetailUiState.Success(chinaSprintWeekend), onPredictionClick = { opened = true })
+
+        composeRule.onNodeWithText(context.getString(R.string.races_prediction_title)).performClick()
+
+        assertTrue(opened)
     }
 
     @Test

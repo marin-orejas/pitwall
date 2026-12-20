@@ -1,0 +1,84 @@
+using PitWall.Data.Entities;
+using PitWall.Data.Predictions;
+using PitWall.Data.Races;
+
+namespace PitWall.Business.Predictions;
+
+public class PredictionService(PredictionRepository predictions, DriverRepository drivers, RaceRepository races)
+{
+    public async Task<IReadOnlyList<DriverSummary>> GetDriversAsync(CancellationToken cancellationToken)
+    {
+        var active = await drivers.GetActiveAsync(cancellationToken);
+        return active.Select(d => new DriverSummary(d.Id, d.GivenName, d.FamilyName)).ToList();
+    }
+
+    public async Task<PredictionPicks?> GetAsync(int userId, int raceId, CancellationToken cancellationToken)
+    {
+        var prediction = await predictions.FindAsync(userId, raceId, cancellationToken);
+        return prediction is null
+            ? null
+            : new PredictionPicks(
+                prediction.PoleDriverId,
+                prediction.FirstDriverId,
+                prediction.SecondDriverId,
+                prediction.ThirdDriverId,
+                prediction.FastestLapDriverId);
+    }
+
+    public async Task<SavePredictionResult> SaveAsync(
+        int userId,
+        int raceId,
+        PredictionPicks picks,
+        CancellationToken cancellationToken)
+    {
+        if (await races.FindAsync(raceId, cancellationToken) is null)
+        {
+            return new SavePredictionResult(SavePredictionStatus.RaceNotFound, []);
+        }
+
+        var errors = Validate(picks, await drivers.GetActiveAsync(cancellationToken));
+        if (errors.Count > 0)
+        {
+            return new SavePredictionResult(SavePredictionStatus.Invalid, errors);
+        }
+
+        var prediction = new Prediction
+        {
+            UserId = userId,
+            RaceId = raceId,
+            PoleDriverId = picks.PoleDriverId,
+            FirstDriverId = picks.FirstDriverId,
+            SecondDriverId = picks.SecondDriverId,
+            ThirdDriverId = picks.ThirdDriverId,
+            FastestLapDriverId = picks.FastestLapDriverId,
+        };
+        await predictions.SaveAsync(prediction, cancellationToken);
+        return new SavePredictionResult(SavePredictionStatus.Saved, []);
+    }
+
+    private static List<PredictionError> Validate(PredictionPicks picks, List<Driver> activeDrivers)
+    {
+        (string Field, int DriverId)[] fields =
+        [
+            (nameof(picks.PoleDriverId), picks.PoleDriverId),
+            (nameof(picks.FirstDriverId), picks.FirstDriverId),
+            (nameof(picks.SecondDriverId), picks.SecondDriverId),
+            (nameof(picks.ThirdDriverId), picks.ThirdDriverId),
+            (nameof(picks.FastestLapDriverId), picks.FastestLapDriverId),
+        ];
+        var unavailable = fields
+            .Where(field => activeDrivers.TrueForAll(d => d.Id != field.DriverId))
+            .Select(field => new PredictionError(field.Field, "The driver is not on the list of drivers."))
+            .ToList();
+        if (unavailable.Count > 0)
+        {
+            return unavailable;
+        }
+
+        return fields[1..4]
+            .GroupBy(field => field.DriverId)
+            .SelectMany(sameDriver => sameDriver.Skip(1))
+            .Select(field => new PredictionError(field.Field, "The driver is already on another podium place."))
+            .ToList();
+    }
+}

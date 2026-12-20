@@ -19,4 +19,6 @@ public class Driver
     public required string FamilyName { get; set; }
 
     public required string Nationality { get; set; }
+
+    public bool IsActive { get; set; }
 }

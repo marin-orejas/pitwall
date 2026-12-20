@@ -21,4 +21,15 @@
     <string name="races_session_sprint">Sprint</string>
     <string name="races_session_qualifying">Kvalifikacije</string>
     <string name="races_session_race">Utrka</string>
+    <string name="races_prediction_title">Moja prognoza</string>
+    <string name="races_prediction_pole">Pole position</string>
+    <string name="races_prediction_first">1. mjesto</string>
+    <string name="races_prediction_second">2. mjesto</string>
+    <string name="races_prediction_third">3. mjesto</string>
+    <string name="races_prediction_fastest_lap">Najbrži krug</string>
+    <string name="races_prediction_save">Spremi prognozu</string>
+    <string name="races_prediction_saved">Prognoza je spremljena.</string>
+    <string name="races_prediction_duplicate_driver">Isti vozač ne može biti na dva mjesta podija.</string>
+    <string name="races_prediction_save_failed">Prognoza nije spremljena. Pokušaj ponovno kasnije.</string>
+    <string name="races_prediction_no_drivers">Popis vozača još nije dostupan.</string>
 </resources>

@@ -44,6 +44,9 @@ namespace PitWall.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("JolpicaId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -63,6 +66,55 @@ namespace PitWall.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Drivers");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.Prediction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FastestLapDriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FirstDriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PoleDriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SecondDriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ThirdDriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FastestLapDriverId");
+
+                    b.HasIndex("FirstDriverId");
+
+                    b.HasIndex("PoleDriverId");
+
+                    b.HasIndex("RaceId");
+
+                    b.HasIndex("SecondDriverId");
+
+                    b.HasIndex("ThirdDriverId");
+
+                    b.HasIndex("UserId", "RaceId")
+                        .IsUnique();
+
+                    b.ToTable("Predictions");
                 });
 
             modelBuilder.Entity("PitWall.Data.Entities.Race", b =>
@@ -172,6 +224,51 @@ namespace PitWall.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.Prediction", b =>
+                {
+                    b.HasOne("PitWall.Data.Entities.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("FastestLapDriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("FirstDriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("PoleDriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Race", null)
+                        .WithMany()
+                        .HasForeignKey("RaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("SecondDriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("ThirdDriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PitWall.Data.Entities.Session", b =>

@@ -13,6 +13,8 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
 
     public DbSet<Driver> Drivers => Set<Driver>();
 
+    public DbSet<Prediction> Predictions => Set<Prediction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Race>(race =>
@@ -48,6 +50,18 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
             user.HasIndex(u => u.FirebaseUid).IsUnique();
             user.Property(u => u.Email).HasMaxLength(User.EmailMaxLength);
             user.Property(u => u.DisplayName).HasMaxLength(User.DisplayNameMaxLength);
+        });
+
+        modelBuilder.Entity<Prediction>(prediction =>
+        {
+            prediction.HasIndex(p => new { p.UserId, p.RaceId }).IsUnique();
+            prediction.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            prediction.HasOne<Race>().WithMany().HasForeignKey(p => p.RaceId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.PoleDriverId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.FirstDriverId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.SecondDriverId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.ThirdDriverId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.FastestLapDriverId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

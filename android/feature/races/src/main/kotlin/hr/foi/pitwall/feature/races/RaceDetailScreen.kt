@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import java.time.ZoneId
 fun RaceDetailRoute(
     raceId: Int,
     onBack: () -> Unit,
+    onPredictionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<RaceDetailViewModel, RaceDetailViewModel.Factory>(
@@ -41,6 +43,7 @@ fun RaceDetailRoute(
         zone = ZoneId.systemDefault(),
         onBack = onBack,
         onRetry = viewModel::retry,
+        onPredictionClick = onPredictionClick,
         modifier = modifier,
     )
 }
@@ -51,6 +54,7 @@ internal fun RaceDetailScreen(
     zone: ZoneId,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onPredictionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -60,7 +64,11 @@ internal fun RaceDetailScreen(
         when (uiState) {
             RaceDetailUiState.Loading -> LoadingIndicator()
             RaceDetailUiState.Error -> LoadFailed(onRetry = onRetry)
-            is RaceDetailUiState.Success -> WeekendDetails(weekend = uiState.weekend, zone = zone)
+            is RaceDetailUiState.Success -> WeekendDetails(
+                weekend = uiState.weekend,
+                zone = zone,
+                onPredictionClick = onPredictionClick,
+            )
         }
     }
 }
@@ -69,12 +77,16 @@ internal fun RaceDetailScreen(
 private fun WeekendDetails(
     weekend: RaceWeekend,
     zone: ZoneId,
+    onPredictionClick: () -> Unit,
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Text(text = stringResource(R.string.races_round, weekend.round))
             Text(text = weekend.name, style = MaterialTheme.typography.headlineMedium)
             Text(text = stringResource(R.string.races_circuit_place, weekend.circuitName, weekend.locality, weekend.country))
+            Button(onClick = onPredictionClick, modifier = Modifier.padding(top = 16.dp)) {
+                Text(text = stringResource(R.string.races_prediction_title))
+            }
             Text(
                 text = stringResource(R.string.races_sessions_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -147,6 +159,7 @@ private fun RaceDetailScreenPreview() {
             zone = ZoneId.of("Europe/Zagreb"),
             onBack = {},
             onRetry = {},
+            onPredictionClick = {},
         )
     }
 }

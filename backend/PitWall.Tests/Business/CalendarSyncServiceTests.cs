@@ -163,6 +163,53 @@ public sealed class CalendarSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MarksDriversInResponseActive()
+    {
+        provider.Drivers = [Albon, Norris];
+
+        await SyncAsync();
+
+        Assert.Equal([("albon", true), ("norris", true)], await ReadDriverFlagsAsync());
+    }
+
+    [Fact]
+    public async Task MarksDriverMissingFromResponseInactiveWithoutDeletingIt()
+    {
+        provider.Drivers = [Albon, Herta];
+        await SyncAsync();
+        provider.Drivers = [Albon];
+
+        await SyncAsync();
+
+        Assert.Equal([("albon", true), ("colton_herta", false)], await ReadDriverFlagsAsync());
+    }
+
+    [Fact]
+    public async Task MarksReturningDriverActiveAgain()
+    {
+        provider.Drivers = [Albon, Herta];
+        await SyncAsync();
+        await MarkInactiveAsync("colton_herta");
+
+        await SyncAsync();
+
+        Assert.Equal([("albon", true), ("colton_herta", true)], await ReadDriverFlagsAsync());
+    }
+
+    [Fact]
+    public async Task KeepsDriverFlagsWhenSourceReturnsNoDrivers()
+    {
+        provider.Drivers = [Albon, Herta];
+        await SyncAsync();
+        await MarkInactiveAsync("colton_herta");
+        provider.Drivers = [];
+
+        await SyncAsync();
+
+        Assert.Equal([("albon", true), ("colton_herta", false)], await ReadDriverFlagsAsync());
+    }
+
+    [Fact]
     public async Task MarksRaceMissingFromSourceAsCancelled()
     {
         provider.Races = [Australia, China];
@@ -300,6 +347,17 @@ public sealed class CalendarSyncServiceTests : IDisposable
         race.IsCancelled = true;
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
+
+    private async Task MarkInactiveAsync(string jolpicaId)
+    {
+        await using var db = NewContext();
+        var driver = await db.Drivers.SingleAsync(d => d.JolpicaId == jolpicaId, TestContext.Current.CancellationToken);
+        driver.IsActive = false;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<IEnumerable<(string JolpicaId, bool IsActive)>> ReadDriverFlagsAsync() =>
+        (await ReadDriversAsync()).Select(d => (d.JolpicaId, d.IsActive));
 
     private async Task<List<Driver>> ReadDriversAsync()
     {
