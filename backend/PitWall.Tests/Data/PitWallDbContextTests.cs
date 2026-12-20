@@ -39,7 +39,8 @@ public class PitWallDbContextTests
     [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.CircuitId) })]
     [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
-    public void CalendarEntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
+    [InlineData(typeof(Prediction), new[] { nameof(Prediction.UserId), nameof(Prediction.RaceId) })]
+    public void EntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
     {
         using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
