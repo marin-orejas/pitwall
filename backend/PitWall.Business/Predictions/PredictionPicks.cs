@@ -5,7 +5,10 @@ public record PredictionPicks(
     int FirstDriverId,
     int SecondDriverId,
     int ThirdDriverId,
-    int FastestLapDriverId);
+    int FastestLapDriverId)
+{
+    public IReadOnlyList<int> Podium => [FirstDriverId, SecondDriverId, ThirdDriverId];
+}
 
 public record DriverSummary(int Id, string GivenName, string FamilyName);
 
