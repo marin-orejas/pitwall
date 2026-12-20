@@ -1,3 +1,5 @@
+using PitWall.Data.Entities;
+
 namespace PitWall.Business.Predictions;
 
 public record PredictionPicks(
@@ -8,6 +10,14 @@ public record PredictionPicks(
     int FastestLapDriverId)
 {
     public IReadOnlyList<int> Podium => [FirstDriverId, SecondDriverId, ThirdDriverId];
+
+    public static PredictionPicks From(Prediction prediction) =>
+        new(
+            prediction.PoleDriverId,
+            prediction.FirstDriverId,
+            prediction.SecondDriverId,
+            prediction.ThirdDriverId,
+            prediction.FastestLapDriverId);
 }
 
 public record DriverSummary(int Id, string GivenName, string FamilyName);
