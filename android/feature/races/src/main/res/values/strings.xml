@@ -31,5 +31,9 @@
     <string name="races_prediction_saved">Prognoza je spremljena.</string>
     <string name="races_prediction_duplicate_driver">Isti vozač ne može biti na dva mjesta podija.</string>
     <string name="races_prediction_save_failed">Prognoza nije spremljena. Pokušaj ponovno kasnije.</string>
+    <string name="races_prediction_locks_in">Zaključava se za %1$02d:%2$02d:%3$02d</string>
+    <string name="races_prediction_locks_in_days">Zaključava se za %1$d d %2$02d:%3$02d:%4$02d</string>
+    <string name="races_prediction_locked">Prognoza je zaključana. Prikazuje se zadnja spremljena prognoza.</string>
+    <string name="races_prediction_locked_empty">Prognoza je zaključana. Za ovu utrku nije spremljena nijedna prognoza.</string>
     <string name="races_prediction_no_drivers">Popis vozača još nije dostupan.</string>
 </resources>

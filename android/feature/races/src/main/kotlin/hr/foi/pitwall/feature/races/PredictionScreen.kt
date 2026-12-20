@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 @Composable
 fun PredictionRoute(
@@ -90,12 +92,21 @@ private fun PredictionForm(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text = stringResource(R.string.races_prediction_title), style = MaterialTheme.typography.headlineMedium)
+        if (state.isLocked) {
+            Text(
+                text = stringResource(
+                    if (state.picks.isEmpty()) R.string.races_prediction_locked_empty else R.string.races_prediction_locked,
+                ),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        state.timeUntilLock?.let { Text(text = countdownText(it), style = MaterialTheme.typography.titleMedium) }
         PredictionField.entries.forEach { field ->
             DriverPicker(
                 label = stringResource(field.label()),
                 drivers = state.drivers,
                 selected = state.drivers.find { it.id == state.picks[field] },
-                enabled = state.saveStatus != SaveStatus.Saving,
+                enabled = state.canPick,
                 onPick = { driver -> onPick(field, driver.id) },
             )
         }
@@ -114,11 +125,23 @@ private fun PredictionForm(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-            Text(text = stringResource(R.string.races_prediction_save))
+        if (!state.isLocked) {
+            Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
+                Text(text = stringResource(R.string.races_prediction_save))
+            }
         }
     }
 }
+
+@Composable
+private fun countdownText(timeUntilLock: Duration): String =
+    timeUntilLock.toComponents { days, hours, minutes, seconds, _ ->
+        if (days > 0) {
+            stringResource(R.string.races_prediction_locks_in_days, days, hours, minutes, seconds)
+        } else {
+            stringResource(R.string.races_prediction_locks_in, hours, minutes, seconds)
+        }
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,7 +165,7 @@ private fun DriverPicker(
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
             drivers.forEach { driver ->
                 DropdownMenuItem(
                     text = { Text(text = driver.fullName()) },
@@ -174,6 +197,7 @@ private fun PredictionScreenPreview() {
             uiState = PredictionUiState.Success(
                 drivers = listOf(Driver(1, "Lando", "Norris"), Driver(2, "Max", "Verstappen")),
                 picks = mapOf(PredictionField.Pole to 2, PredictionField.First to 1),
+                timeUntilLock = 27.hours,
             ),
             onBack = {},
             onRetry = {},
