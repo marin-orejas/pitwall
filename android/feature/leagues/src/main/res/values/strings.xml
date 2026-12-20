@@ -18,4 +18,8 @@
     <string name="leagues_join_failed">Pridruživanje nije uspjelo. Pokušaj ponovno kasnije.</string>
     <string name="leagues_confirm_join">Pridruži se</string>
     <string name="leagues_cancel">Odustani</string>
+    <string name="leagues_back">Natrag</string>
+    <string name="leagues_standings_not_started">Bodovanje još nije počelo.</string>
+    <string name="leagues_standings_points">Bodovi: %1$d</string>
+    <string name="leagues_player_without_name">Igrač %1$d</string>
 </resources>

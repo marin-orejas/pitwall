@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,13 +44,17 @@ private const val NAME_MAX_LENGTH = 50
 private const val INVITE_CODE_LENGTH = 8
 
 @Composable
-fun LeaguesRoute(modifier: Modifier = Modifier) {
+fun LeaguesRoute(
+    onLeagueClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: LeaguesViewModel = hiltViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LeaguesScreen(
         uiState = uiState,
         onRetry = viewModel::retry,
+        onLeagueClick = onLeagueClick,
         onShare = { league -> context.startActivity(shareIntent(context, league)) },
         onOpenCreate = viewModel::openCreate,
         onCloseCreate = viewModel::closeCreate,
@@ -65,6 +70,7 @@ fun LeaguesRoute(modifier: Modifier = Modifier) {
 internal fun LeaguesScreen(
     uiState: LeaguesUiState,
     onRetry: () -> Unit,
+    onLeagueClick: (Int) -> Unit,
     onShare: (League) -> Unit,
     onOpenCreate: () -> Unit,
     onCloseCreate: () -> Unit,
@@ -92,6 +98,7 @@ internal fun LeaguesScreen(
             )
             else -> LeagueList(
                 leagues = uiState.leagues,
+                onLeagueClick = onLeagueClick,
                 onShare = onShare,
                 onOpenCreate = onOpenCreate,
                 onOpenJoin = onOpenJoin,
@@ -104,6 +111,7 @@ internal fun LeaguesScreen(
 @Composable
 private fun LeagueList(
     leagues: List<League>,
+    onLeagueClick: (Int) -> Unit,
     onShare: (League) -> Unit,
     onOpenCreate: () -> Unit,
     onOpenJoin: () -> Unit,
@@ -122,6 +130,7 @@ private fun LeagueList(
         }
         items(leagues, key = { it.id }) { league ->
             ListItem(
+                modifier = Modifier.clickable { onLeagueClick(league.id) },
                 headlineContent = { Text(text = league.name) },
                 supportingContent = { Text(text = stringResource(R.string.leagues_invite_code, league.inviteCode)) },
                 trailingContent = {
@@ -257,6 +266,7 @@ private fun LeaguesScreenPreview() {
         LeaguesScreen(
             uiState = LeaguesUiState.Success(listOf(League(1, "Nedjeljna liga", "ABCD2345"))),
             onRetry = {},
+            onLeagueClick = {},
             onShare = {},
             onOpenCreate = {},
             onCloseCreate = {},

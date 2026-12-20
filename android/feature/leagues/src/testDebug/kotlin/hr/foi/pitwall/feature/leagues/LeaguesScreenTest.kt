@@ -30,6 +30,7 @@ class LeaguesScreenTest {
     private fun setScreen(
         state: LeaguesUiState,
         onRetry: () -> Unit = {},
+        onLeagueClick: (Int) -> Unit = {},
         onShare: (League) -> Unit = {},
         onOpenCreate: () -> Unit = {},
         onCloseCreate: () -> Unit = {},
@@ -42,6 +43,7 @@ class LeaguesScreenTest {
             LeaguesScreen(
                 uiState = state,
                 onRetry = onRetry,
+                onLeagueClick = onLeagueClick,
                 onShare = onShare,
                 onOpenCreate = onOpenCreate,
                 onCloseCreate = onCloseCreate,
@@ -63,6 +65,16 @@ class LeaguesScreenTest {
         text(R.string.leagues_invite_code, "ABCD2345").assertIsDisplayed()
         composeRule.onNodeWithText("Obitelj").assertIsDisplayed()
         text(R.string.leagues_invite_code, "WXYZ6789").assertIsDisplayed()
+    }
+
+    @Test
+    fun opensTheClickedLeague() {
+        val opened = mutableListOf<Int>()
+        setScreen(LeaguesUiState.Success(listOf(office, family)), onLeagueClick = { opened += it })
+
+        composeRule.onNodeWithText("Obitelj").performClick()
+
+        assertEquals(listOf(2), opened)
     }
 
     @Test
