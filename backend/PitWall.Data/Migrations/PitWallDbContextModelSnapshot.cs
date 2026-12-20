@@ -203,6 +203,9 @@ namespace PitWall.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("PoleDriverId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Round")
                         .HasColumnType("integer");
 
@@ -211,10 +214,52 @@ namespace PitWall.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PoleDriverId");
+
                     b.HasIndex("Season", "CircuitId")
                         .IsUnique();
 
                     b.ToTable("Races");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.RaceResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FastestLapRank")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PositionText")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId");
+
+                    b.HasIndex("RaceId", "DriverId")
+                        .IsUnique();
+
+                    b.ToTable("RaceResults");
                 });
 
             modelBuilder.Entity("PitWall.Data.Entities.Session", b =>
@@ -336,6 +381,33 @@ namespace PitWall.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PitWall.Data.Entities.Race", b =>
+                {
+                    b.HasOne("PitWall.Data.Entities.Driver", "PoleDriver")
+                        .WithMany()
+                        .HasForeignKey("PoleDriverId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PoleDriver");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.RaceResult", b =>
+                {
+                    b.HasOne("PitWall.Data.Entities.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.Race", null)
+                        .WithMany("Results")
+                        .HasForeignKey("RaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+                });
+
             modelBuilder.Entity("PitWall.Data.Entities.Session", b =>
                 {
                     b.HasOne("PitWall.Data.Entities.Race", null)
@@ -352,6 +424,8 @@ namespace PitWall.Data.Migrations
 
             modelBuilder.Entity("PitWall.Data.Entities.Race", b =>
                 {
+                    b.Navigation("Results");
+
                     b.Navigation("Sessions");
                 });
 #pragma warning restore 612, 618
