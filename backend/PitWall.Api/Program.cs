@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using PitWall.Api.Authentication;
+using PitWall.Api.RateLimiting;
 using PitWall.Business;
 using PitWall.Data;
 
@@ -9,6 +10,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPitWallData();
 builder.Services.AddPitWallBusiness();
 builder.Services.AddFirebaseAuthentication();
+builder.Services.AddPredictionRateLimit();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
@@ -27,6 +29,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 
