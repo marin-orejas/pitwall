@@ -6,6 +6,7 @@ namespace PitWall.Data.Leagues;
 public class LeagueRepository(PitWallDbContext db)
 {
     public const int MaxListedLeagues = 100;
+    public const int MaxListedMembers = 100;
 
     public Task<List<League>> GetForUserAsync(int userId, CancellationToken cancellationToken) =>
         db.Leagues.AsNoTracking()
@@ -23,6 +24,26 @@ public class LeagueRepository(PitWallDbContext db)
 
     public Task<bool> IsMemberAsync(int leagueId, int userId, CancellationToken cancellationToken) =>
         db.Memberships.AnyAsync(m => m.LeagueId == leagueId && m.UserId == userId, cancellationToken);
+
+    public Task<League?> FindForMemberAsync(int leagueId, int userId, CancellationToken cancellationToken) =>
+        db.Leagues.AsNoTracking().SingleOrDefaultAsync(
+            l => l.Id == leagueId && l.Memberships.Any(m => m.UserId == userId), cancellationToken);
+
+    public Task<List<MemberPoints>> GetMemberPointsAsync(int leagueId, CancellationToken cancellationToken) =>
+        db.Users
+            .Where(u => db.Memberships.Any(m => m.LeagueId == leagueId && m.UserId == u.Id))
+            .Select(u => new
+            {
+                u.Id,
+                u.DisplayName,
+                Points = db.Predictions.Where(p => p.UserId == u.Id).SelectMany(p => p.Scores).Sum(s => s.Points),
+                HasScores = db.Predictions.Any(p => p.UserId == u.Id && p.Scores.Any()),
+            })
+            .OrderByDescending(u => u.Points)
+            .ThenBy(u => u.Id)
+            .Take(MaxListedMembers)
+            .Select(u => new MemberPoints(u.Id, u.DisplayName, u.Points, u.HasScores))
+            .ToListAsync(cancellationToken);
 
     public async Task AddAsync(League league, CancellationToken cancellationToken)
     {

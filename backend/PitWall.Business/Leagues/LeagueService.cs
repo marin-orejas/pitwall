@@ -50,5 +50,25 @@ public class LeagueService(LeagueRepository leagues)
         return new JoinLeagueResult(JoinLeagueStatus.Joined, ToSummary(league));
     }
 
+    public async Task<LeagueStandings?> GetStandingsAsync(int userId, int leagueId, CancellationToken cancellationToken)
+    {
+        var league = await leagues.FindForMemberAsync(leagueId, userId, cancellationToken);
+        if (league is null)
+        {
+            return null;
+        }
+
+        var members = await leagues.GetMemberPointsAsync(leagueId, cancellationToken);
+        var standings = members
+            .Select(member => new Standing(
+                member.UserId,
+                member.DisplayName,
+                Position: 1 + members.Count(other => other.Points > member.Points),
+                member.Points,
+                IsCurrentUser: member.UserId == userId))
+            .ToList();
+        return new LeagueStandings(league.Name, members.Any(member => member.HasScores), standings);
+    }
+
     private static LeagueSummary ToSummary(League league) => new(league.Id, league.Name, league.InviteCode);
 }
