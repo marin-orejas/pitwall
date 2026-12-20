@@ -17,6 +17,8 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
 
     public DbSet<Prediction> Predictions => Set<Prediction>();
 
+    public DbSet<PredictionScore> PredictionScores => Set<PredictionScore>();
+
     public DbSet<League> Leagues => Set<League>();
 
     public DbSet<Membership> Memberships => Set<Membership>();
@@ -72,12 +74,19 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
         {
             prediction.HasIndex(p => new { p.UserId, p.RaceId }).IsUnique();
             prediction.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
-            prediction.HasOne<Race>().WithMany().HasForeignKey(p => p.RaceId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasOne(p => p.Race).WithMany().HasForeignKey(p => p.RaceId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.PoleDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.FirstDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.SecondDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.ThirdDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.FastestLapDriverId).OnDelete(DeleteBehavior.Restrict);
+            prediction.HasMany(p => p.Scores).WithOne().HasForeignKey(s => s.PredictionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PredictionScore>(score =>
+        {
+            score.HasIndex(s => new { s.PredictionId, s.Rule }).IsUnique();
+            score.Property(s => s.Rule).HasConversion<string>().HasMaxLength(PredictionScore.RuleMaxLength);
         });
 
         modelBuilder.Entity<League>(league =>
