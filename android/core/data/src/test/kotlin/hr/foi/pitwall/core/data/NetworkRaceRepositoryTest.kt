@@ -76,7 +76,8 @@ class NetworkRaceRepositoryTest {
     fun returnsTheWeekendWithEverySession() = runTest {
         enqueueJson(
             """{"id":2,"season":2026,"round":2,"name":"Chinese Grand Prix","circuitName":"Shanghai International Circuit",
-               "locality":"Shanghai","country":"China","status":"Upcoming","sessions":[
+               "locality":"Shanghai","country":"China","status":"Upcoming",
+               "predictionLocksAt":"2026-03-14T07:00:00+00:00","sessions":[
                  {"type":"SprintQualifying","startsAt":"2026-03-13T07:30:00+00:00"},
                  {"type":"Qualifying","startsAt":"2026-03-14T07:00:00+00:00"}]}""",
         )
@@ -85,6 +86,7 @@ class NetworkRaceRepositoryTest {
 
         assertEquals("/api/races/2", server.takeRequest().url.encodedPath)
         assertEquals("Shanghai International Circuit", weekend.circuitName)
+        assertEquals(Instant.parse("2026-03-14T07:00:00Z"), weekend.predictionLocksAt)
         assertEquals(
             listOf(
                 RaceSession(SessionType.SprintQualifying, Instant.parse("2026-03-13T07:30:00Z")),

@@ -36,6 +36,7 @@ class RaceDetailScreenTest {
         circuitName = "Shanghai International Circuit",
         locality = "Shanghai",
         country = "China",
+        predictionLocksAt = Instant.parse("2026-03-14T07:00:00Z"),
         sessions = listOf(
             RaceSession(SessionType.FirstPractice, Instant.parse("2026-03-13T03:30:00Z")),
             RaceSession(SessionType.SprintQualifying, Instant.parse("2026-03-13T07:30:00Z")),

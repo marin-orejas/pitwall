@@ -2,8 +2,10 @@ package hr.foi.pitwall.core.data
 
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
+import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
 import retrofit2.HttpException
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import javax.inject.Inject
 
 class NetworkPredictionRepository @Inject constructor(
@@ -29,16 +31,24 @@ class NetworkPredictionRepository @Inject constructor(
         }
     }
 
-    override suspend fun savePrediction(raceId: Int, prediction: Prediction): Result<Unit> = apiResult {
-        api.savePrediction(
-            raceId,
-            PredictionDto(
-                poleDriverId = prediction.poleDriverId,
-                firstDriverId = prediction.firstDriverId,
-                secondDriverId = prediction.secondDriverId,
-                thirdDriverId = prediction.thirdDriverId,
-                fastestLapDriverId = prediction.fastestLapDriverId,
-            ),
-        )
+    override suspend fun savePrediction(raceId: Int, prediction: Prediction): Result<Unit> {
+        val result = apiResult {
+            api.savePrediction(
+                raceId,
+                PredictionDto(
+                    poleDriverId = prediction.poleDriverId,
+                    firstDriverId = prediction.firstDriverId,
+                    secondDriverId = prediction.secondDriverId,
+                    thirdDriverId = prediction.thirdDriverId,
+                    fastestLapDriverId = prediction.fastestLapDriverId,
+                ),
+            )
+        }
+        val error = result.exceptionOrNull()
+        return if (error is HttpException && error.code() == HTTP_CONFLICT) {
+            Result.failure(PredictionLockedException())
+        } else {
+            result
+        }
     }
 }

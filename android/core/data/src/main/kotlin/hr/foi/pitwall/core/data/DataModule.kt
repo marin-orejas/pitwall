@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import hr.foi.pitwall.core.domain.AuthSession
 import hr.foi.pitwall.core.domain.PredictionRepository
 import hr.foi.pitwall.core.domain.RaceRepository
+import hr.foi.pitwall.core.domain.ServerClock
 import hr.foi.pitwall.core.domain.UserRepository
 
 @Module
@@ -22,6 +23,9 @@ interface DataModule {
 
     @Binds
     fun bindPredictionRepository(repository: NetworkPredictionRepository): PredictionRepository
+
+    @Binds
+    fun bindServerClock(clock: NetworkServerClock): ServerClock
 
     @Binds
     fun bindAuthSession(session: FirebaseAuthSession): AuthSession

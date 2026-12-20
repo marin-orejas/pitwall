@@ -45,6 +45,7 @@ class RaceDetailViewModelTest {
         circuitName = name,
         locality = name,
         country = name,
+        predictionLocksAt = Instant.parse("2026-11-21T04:00:00Z"),
         sessions = listOf(RaceSession(SessionType.Race, Instant.parse("2026-11-22T04:00:00Z"))),
     )
 
