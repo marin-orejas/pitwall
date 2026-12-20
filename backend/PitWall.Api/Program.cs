@@ -1,12 +1,23 @@
 using System.Text.Json.Serialization;
 using PitWall.Api.Authentication;
+using PitWall.Api.Demo;
 using PitWall.Api.RateLimiting;
 using PitWall.Business;
 using PitWall.Data;
 
 var builder = WebApplication.CreateBuilder(args);
+var isDemo = builder.Environment.IsEnvironment("Demo");
 
-builder.Services.AddSingleton(TimeProvider.System);
+if (isDemo)
+{
+    builder.Services.AddSingleton<SimulatedTimeProvider>();
+    builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<SimulatedTimeProvider>());
+}
+else
+{
+    builder.Services.AddSingleton(TimeProvider.System);
+}
+
 builder.Services.AddPitWallData();
 builder.Services.AddPitWallBusiness();
 builder.Services.AddFirebaseAuthentication();
@@ -21,7 +32,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || isDemo)
 {
     app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "PitWall API"));
@@ -32,5 +43,9 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+if (isDemo)
+{
+    app.MapDevClock();
+}
 
 app.Run();
