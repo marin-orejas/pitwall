@@ -1,6 +1,8 @@
 package hr.foi.pitwall.core.data
 
+import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
+import hr.foi.pitwall.core.domain.LeagueNotFoundException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -66,6 +68,49 @@ class NetworkLeagueRepositoryTest {
             Json.parseToJsonElement(request.body?.utf8().orEmpty()),
         )
         assertEquals(League(3, "Ured", "ABCD2345"), result.getOrThrow())
+    }
+
+    @Test
+    fun joinsALeague() = runTest {
+        enqueue(200, """{"id":3,"name":"Ured","inviteCode":"ABCD2345"}""")
+
+        val result = repository().joinLeague("ABCD2345")
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/leagues/join", request.url.encodedPath)
+        assertEquals(
+            Json.parseToJsonElement("""{"inviteCode":"ABCD2345"}"""),
+            Json.parseToJsonElement(request.body?.utf8().orEmpty()),
+        )
+        assertEquals(League(3, "Ured", "ABCD2345"), result.getOrThrow())
+    }
+
+    @Test
+    fun reportsAnUnknownInviteCode() = runTest {
+        enqueue(404, """{"status":404}""")
+
+        val result = repository().joinLeague("ABCD2345")
+
+        assertTrue(result.exceptionOrNull() is LeagueNotFoundException)
+    }
+
+    @Test
+    fun reportsThatTheUserIsAlreadyAMember() = runTest {
+        enqueue(409, """{"status":409}""")
+
+        val result = repository().joinLeague("ABCD2345")
+
+        assertTrue(result.exceptionOrNull() is AlreadyMemberException)
+    }
+
+    @Test
+    fun keepsOtherJoinErrors() = runTest {
+        enqueue(429, "")
+
+        val result = repository().joinLeague("ABCD2345")
+
+        assertTrue(result.exceptionOrNull() is HttpException)
     }
 
     @Test

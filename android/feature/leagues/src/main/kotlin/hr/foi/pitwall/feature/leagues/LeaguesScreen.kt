@@ -3,6 +3,7 @@ package hr.foi.pitwall.feature.leagues
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,6 +40,7 @@ import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
 
 private const val NAME_MAX_LENGTH = 50
+private const val INVITE_CODE_LENGTH = 8
 
 @Composable
 fun LeaguesRoute(modifier: Modifier = Modifier) {
@@ -49,6 +54,9 @@ fun LeaguesRoute(modifier: Modifier = Modifier) {
         onOpenCreate = viewModel::openCreate,
         onCloseCreate = viewModel::closeCreate,
         onCreate = viewModel::create,
+        onOpenJoin = viewModel::openJoin,
+        onCloseJoin = viewModel::closeJoin,
+        onJoin = viewModel::join,
         modifier = modifier,
     )
 }
@@ -61,24 +69,32 @@ internal fun LeaguesScreen(
     onOpenCreate: () -> Unit,
     onCloseCreate: () -> Unit,
     onCreate: (String) -> Unit,
+    onOpenJoin: () -> Unit,
+    onCloseJoin: () -> Unit,
+    onJoin: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
         LeaguesUiState.Loading -> LoadingIndicator(modifier)
         LeaguesUiState.Error -> LoadFailed(onRetry = onRetry, modifier = modifier)
-        is LeaguesUiState.Success -> if (uiState.createStatus == CreateStatus.Closed) {
-            LeagueList(
-                leagues = uiState.leagues,
-                onShare = onShare,
-                onOpenCreate = onOpenCreate,
-                modifier = modifier,
-            )
-        } else {
-            BackHandler(onBack = onCloseCreate)
-            CreateLeagueForm(
+        is LeaguesUiState.Success -> when {
+            uiState.createStatus != CreateStatus.Closed -> CreateLeagueForm(
                 status = uiState.createStatus,
                 onClose = onCloseCreate,
                 onCreate = onCreate,
+                modifier = modifier,
+            )
+            uiState.joinStatus != JoinStatus.Closed -> JoinLeagueForm(
+                status = uiState.joinStatus,
+                onClose = onCloseJoin,
+                onJoin = onJoin,
+                modifier = modifier,
+            )
+            else -> LeagueList(
+                leagues = uiState.leagues,
+                onShare = onShare,
+                onOpenCreate = onOpenCreate,
+                onOpenJoin = onOpenJoin,
                 modifier = modifier,
             )
         }
@@ -90,6 +106,7 @@ private fun LeagueList(
     leagues: List<League>,
     onShare: (League) -> Unit,
     onOpenCreate: () -> Unit,
+    onOpenJoin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
@@ -115,8 +132,13 @@ private fun LeagueList(
             )
         }
         item {
-            Button(onClick = onOpenCreate, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(text = stringResource(R.string.leagues_create))
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenCreate, modifier = Modifier.fillMaxWidth()) {
+                    Text(text = stringResource(R.string.leagues_create))
+                }
+                OutlinedButton(onClick = onOpenJoin, modifier = Modifier.fillMaxWidth()) {
+                    Text(text = stringResource(R.string.leagues_join))
+                }
             }
         }
     }
@@ -129,32 +151,87 @@ private fun CreateLeagueForm(
     onCreate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val error = when (status) {
-        CreateStatus.BlankName -> R.string.leagues_name_blank
-        CreateStatus.Failed -> R.string.leagues_create_failed
-        CreateStatus.Closed, CreateStatus.Open, CreateStatus.Creating -> null
-    }
+    LeagueForm(
+        title = R.string.leagues_create,
+        label = R.string.leagues_name,
+        confirm = R.string.leagues_confirm_create,
+        error = when (status) {
+            CreateStatus.BlankName -> R.string.leagues_name_blank
+            CreateStatus.Failed -> R.string.leagues_create_failed
+            CreateStatus.Closed, CreateStatus.Open, CreateStatus.Creating -> null
+        },
+        enabled = status != CreateStatus.Creating,
+        maxLength = NAME_MAX_LENGTH,
+        capitalization = KeyboardCapitalization.Sentences,
+        onClose = onClose,
+        onConfirm = onCreate,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun JoinLeagueForm(
+    status: JoinStatus,
+    onClose: () -> Unit,
+    onJoin: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LeagueForm(
+        title = R.string.leagues_join,
+        label = R.string.leagues_code,
+        confirm = R.string.leagues_confirm_join,
+        error = when (status) {
+            JoinStatus.BlankCode -> R.string.leagues_code_blank
+            JoinStatus.NotFound -> R.string.leagues_code_unknown
+            JoinStatus.AlreadyMember -> R.string.leagues_already_member
+            JoinStatus.Failed -> R.string.leagues_join_failed
+            JoinStatus.Closed, JoinStatus.Open, JoinStatus.Joining -> null
+        },
+        enabled = status != JoinStatus.Joining,
+        maxLength = INVITE_CODE_LENGTH,
+        capitalization = KeyboardCapitalization.Characters,
+        onClose = onClose,
+        onConfirm = onJoin,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun LeagueForm(
+    @StringRes title: Int,
+    @StringRes label: Int,
+    @StringRes confirm: Int,
+    @StringRes error: Int?,
+    enabled: Boolean,
+    maxLength: Int,
+    capitalization: KeyboardCapitalization,
+    onClose: () -> Unit,
+    onConfirm: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var input by rememberSaveable { mutableStateOf("") }
+    BackHandler(onBack = onClose)
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = stringResource(R.string.leagues_create), style = MaterialTheme.typography.headlineMedium)
+        Text(text = stringResource(title), style = MaterialTheme.typography.headlineMedium)
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(NAME_MAX_LENGTH) },
-            label = { Text(text = stringResource(R.string.leagues_name)) },
+            value = input,
+            onValueChange = { input = it.trimStart().take(maxLength) },
+            label = { Text(text = stringResource(label)) },
             singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(text = stringResource(it)) } },
+            keyboardOptions = KeyboardOptions(capitalization = capitalization),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = { onCreate(name) },
-            enabled = status != CreateStatus.Creating,
+            onClick = { onConfirm(input) },
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(text = stringResource(R.string.leagues_confirm_create))
+            Text(text = stringResource(confirm))
         }
         TextButton(onClick = onClose) {
             Text(text = stringResource(R.string.leagues_cancel))
@@ -184,6 +261,9 @@ private fun LeaguesScreenPreview() {
             onOpenCreate = {},
             onCloseCreate = {},
             onCreate = {},
+            onOpenJoin = {},
+            onCloseJoin = {},
+            onJoin = {},
         )
     }
 }

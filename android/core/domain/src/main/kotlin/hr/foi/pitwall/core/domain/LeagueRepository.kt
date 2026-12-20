@@ -4,4 +4,10 @@ interface LeagueRepository {
     suspend fun getLeagues(): Result<List<League>>
 
     suspend fun createLeague(name: String): Result<League>
+
+    suspend fun joinLeague(inviteCode: String): Result<League>
 }
+
+class LeagueNotFoundException : Exception()
+
+class AlreadyMemberException : Exception()

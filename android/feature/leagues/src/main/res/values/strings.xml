@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="leagues_title">Moje lige</string>
-    <string name="leagues_empty">Još nema liga. Izradi ligu i pozovi prijatelje.</string>
+    <string name="leagues_empty">Još nema liga. Izradi ligu ili se pridruži pozivnim kodom.</string>
     <string name="leagues_invite_code">Pozivni kod: %1$s</string>
     <string name="leagues_share">Podijeli</string>
     <string name="leagues_share_text">Pridruži se ligi \"%1$s\" u aplikaciji PitWall. Pozivni kod: %2$s</string>
@@ -10,5 +10,12 @@
     <string name="leagues_name_blank">Upiši ime lige.</string>
     <string name="leagues_create_failed">Liga nije izrađena. Pokušaj ponovno kasnije.</string>
     <string name="leagues_confirm_create">Izradi</string>
+    <string name="leagues_join">Pridruži se ligi</string>
+    <string name="leagues_code">Pozivni kod</string>
+    <string name="leagues_code_blank">Upiši pozivni kod.</string>
+    <string name="leagues_code_unknown">Liga s tim kodom ne postoji.</string>
+    <string name="leagues_already_member">Već pripadaš ovoj ligi.</string>
+    <string name="leagues_join_failed">Pridruživanje nije uspjelo. Pokušaj ponovno kasnije.</string>
+    <string name="leagues_confirm_join">Pridruži se</string>
     <string name="leagues_cancel">Odustani</string>
 </resources>
