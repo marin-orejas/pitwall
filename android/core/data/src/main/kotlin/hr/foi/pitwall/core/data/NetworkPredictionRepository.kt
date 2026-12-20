@@ -4,6 +4,8 @@ import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
 import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
+import hr.foi.pitwall.core.domain.PredictionResult
+import hr.foi.pitwall.core.domain.RuleScore
 import retrofit2.HttpException
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import javax.inject.Inject
@@ -12,7 +14,7 @@ class NetworkPredictionRepository @Inject constructor(
     private val api: PredictionApi,
 ) : PredictionRepository {
     override suspend fun getDrivers(): Result<List<Driver>> = apiResult {
-        api.getDrivers().map { Driver(id = it.id, givenName = it.givenName, familyName = it.familyName) }
+        api.getDrivers().map { it.toDriver() }
     }
 
     override suspend fun getPrediction(raceId: Int): Result<Prediction?> = apiResult {
@@ -27,6 +29,7 @@ class NetworkPredictionRepository @Inject constructor(
                 secondDriverId = it.secondDriverId,
                 thirdDriverId = it.thirdDriverId,
                 fastestLapDriverId = it.fastestLapDriverId,
+                result = it.result?.toPredictionResult(),
             )
         }
     }
@@ -51,4 +54,12 @@ class NetworkPredictionRepository @Inject constructor(
             result
         }
     }
+
+    private fun PredictionResultResponse.toPredictionResult() = PredictionResult(
+        pole = pole.toDriver(),
+        podium = podium.map { it.toDriver() },
+        fastestLap = fastestLap?.toDriver(),
+        points = points,
+        scores = scores.map { RuleScore(it.rule, it.points) },
+    )
 }

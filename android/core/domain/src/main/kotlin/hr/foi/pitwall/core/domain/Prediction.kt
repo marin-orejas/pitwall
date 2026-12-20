@@ -12,4 +12,26 @@ data class Prediction(
     val secondDriverId: Int,
     val thirdDriverId: Int,
     val fastestLapDriverId: Int,
+    val result: PredictionResult? = null,
 )
+
+data class PredictionResult(
+    val pole: Driver,
+    val podium: List<Driver>,
+    val fastestLap: Driver?,
+    val points: Int,
+    val scores: List<RuleScore>,
+)
+
+data class RuleScore(
+    val rule: ScoringRule,
+    val points: Int,
+)
+
+enum class ScoringRule {
+    Pole,
+    PodiumPosition,
+    PodiumDriver,
+    FullPodium,
+    FastestLap,
+}

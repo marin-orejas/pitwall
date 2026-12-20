@@ -36,6 +36,7 @@ class NetworkRaceRepository @Inject constructor(
             country = race.country,
             predictionLocksAt = race.predictionLocksAt?.let(::parseInstant),
             sessions = race.sessions.map { RaceSession(it.type, parseInstant(it.startsAt)) },
+            hasResults = race.hasResults,
         )
     }
 }

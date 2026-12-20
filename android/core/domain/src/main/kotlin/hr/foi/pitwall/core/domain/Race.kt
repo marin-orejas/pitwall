@@ -41,4 +41,5 @@ data class RaceWeekend(
     val country: String,
     val predictionLocksAt: Instant?,
     val sessions: List<RaceSession>,
+    val hasResults: Boolean = false,
 )

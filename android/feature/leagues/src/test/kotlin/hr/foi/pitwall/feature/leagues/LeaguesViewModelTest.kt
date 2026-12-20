@@ -3,6 +3,7 @@ package hr.foi.pitwall.feature.leagues
 import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
 import hr.foi.pitwall.core.domain.LeagueNotFoundException
+import hr.foi.pitwall.core.domain.LeagueRace
 import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.LeagueStandings
 import java.io.IOException
@@ -62,6 +63,8 @@ class LeaguesViewModelTest {
         }
 
         override suspend fun getStandings(leagueId: Int): Result<LeagueStandings> = error("Not used")
+
+        override suspend fun getRace(leagueId: Int, raceId: Int): Result<LeagueRace> = error("Not used")
     }
 
     private val office = League(1, "Ured", "ABCD2345")

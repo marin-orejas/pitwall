@@ -1,6 +1,7 @@
 package hr.foi.pitwall.feature.leagues
 
 import hr.foi.pitwall.core.domain.League
+import hr.foi.pitwall.core.domain.LeagueRace
 import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.LeagueStandings
 import hr.foi.pitwall.core.domain.Standing
@@ -45,6 +46,8 @@ class StandingsViewModelTest {
             standingsGate?.await()
             return standings.getValue(leagueId)
         }
+
+        override suspend fun getRace(leagueId: Int, raceId: Int): Result<LeagueRace> = error("Not used")
     }
 
     private val scored = LeagueStandings(
