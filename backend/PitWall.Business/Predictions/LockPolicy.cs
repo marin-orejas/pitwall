@@ -8,5 +8,5 @@ public class LockPolicy(TimeProvider timeProvider)
         race.StartOf(SessionType.Qualifying) ?? race.StartOf(SessionType.Race);
 
     public bool IsLocked(Race race) =>
-        race.PoleDriverId is not null || LocksAt(race) <= timeProvider.GetUtcNow();
+        race.HasResults || LocksAt(race) <= timeProvider.GetUtcNow();
 }
