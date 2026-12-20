@@ -8,7 +8,10 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
     : BackgroundService
 {
     public static readonly TimeSpan SyncInterval = TimeSpan.FromDays(1);
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan ResultsRetryInterval = TimeSpan.FromHours(1);
+
+    private readonly Dictionary<int, DateTimeOffset> resultsAttempts = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -20,13 +23,15 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
             if (lastSyncAt is null || (now - lastSyncAt.Value).Duration() >= SyncInterval)
             {
                 lastSyncAt = now;
-                await SyncAsync(stoppingToken);
+                await SyncCalendarAsync(stoppingToken);
             }
+
+            await SyncResultsAsync(now, stoppingToken);
         }
         while (await WaitForNextCheckAsync(timer, stoppingToken));
     }
 
-    private async Task SyncAsync(CancellationToken stoppingToken)
+    private async Task SyncCalendarAsync(CancellationToken stoppingToken)
     {
         try
         {
@@ -36,6 +41,29 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
             LogSyncFailed(logger, exception);
+        }
+    }
+
+    private async Task SyncResultsAsync(DateTimeOffset now, CancellationToken stoppingToken)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var results = scope.ServiceProvider.GetRequiredService<ResultsSyncService>();
+            var recentlyTried = resultsAttempts
+                .Where(attempt => (now - attempt.Value).Duration() < ResultsRetryInterval)
+                .Select(attempt => attempt.Key)
+                .ToList();
+            var race = await results.FindDueRaceAsync(recentlyTried, stoppingToken);
+            if (race is not null)
+            {
+                resultsAttempts[race.Id] = now;
+                await results.SyncAsync(race, stoppingToken);
+            }
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            LogResultsSyncFailed(logger, exception);
         }
     }
 
@@ -53,4 +81,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Race calendar sync failed; the next sync runs at the next interval")]
     private static partial void LogSyncFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Race results sync failed; the job continues at the next check")]
+    private static partial void LogResultsSyncFailed(ILogger logger, Exception exception);
 }

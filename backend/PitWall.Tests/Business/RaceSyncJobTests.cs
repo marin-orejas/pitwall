@@ -26,7 +26,25 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
             new ScheduledSession(SessionType.Race, Utc(2026, 11, 22, 4, 0)),
         ]);
 
+    private static readonly ScheduledRace Qatar = LasVegas with
+    {
+        CircuitId = "losail",
+        Round = 22,
+        Name = "Qatar Grand Prix",
+        Sessions = [new ScheduledSession(SessionType.Race, Utc(2026, 11, 29, 16, 0))],
+    };
+
+    private static readonly ScheduledRace AbuDhabi = LasVegas with
+    {
+        CircuitId = "yas_marina",
+        Round = 23,
+        Name = "Abu Dhabi Grand Prix",
+        Sessions = [new ScheduledSession(SessionType.Race, Utc(2026, 12, 6, 13, 0))],
+    };
+
     private static readonly SeasonDriver Norris = new("norris", 1, "NOR", "Lando", "Norris", "British");
+
+    private static readonly PublishedResults NorrisWins = new(Norris, [new DriverResult(Norris, 1, "1", "Finished", 1)]);
 
     private readonly SqliteConnection connection = new("DataSource=:memory:");
     private readonly FakeRaceDataProvider provider = new();
@@ -45,6 +63,9 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         collection.AddScoped<CalendarRepository>();
         collection.AddScoped<CalendarSyncService>();
         collection.AddSingleton<ILogger<CalendarSyncService>>(NullLogger<CalendarSyncService>.Instance);
+        collection.AddScoped<ResultsRepository>();
+        collection.AddScoped<ResultsSyncService>();
+        collection.AddSingleton<ILogger<ResultsSyncService>>(NullLogger<ResultsSyncService>.Instance);
         collection.AddSingleton<IRaceDataProvider>(provider);
         services = collection.BuildServiceProvider();
         using (var db = NewContext())
@@ -71,6 +92,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
 
         await job.StartAsync(TestContext.Current.CancellationToken);
         await saves.Count.WaitForAsync(1);
+        await StopJobAsync();
 
         await AssertDatabaseHoldsAsync(LasVegas, Norris);
     }
@@ -145,6 +167,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         Assert.Equal(LogLevel.Error, entry.Level);
         Assert.Same(error, entry.Exception);
         Assert.False(job.ExecuteTask!.IsCompleted);
+        await StopJobAsync();
         await using var db = NewContext();
         Assert.Equal(0, await db.Races.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(0, await db.Drivers.CountAsync(TestContext.Current.CancellationToken));
@@ -170,6 +193,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
 
         Assert.Same(error, Assert.Single(logger.Entries, e => e.Level == LogLevel.Error).Exception);
         Assert.False(job.ExecuteTask!.IsCompleted);
+        await StopJobAsync();
         await AssertDatabaseHoldsAsync(LasVegas, Norris);
     }
 
@@ -188,6 +212,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
 
         clock.Advance(RaceSyncJob.SyncInterval);
         await saves.Count.WaitForAsync(1);
+        await StopJobAsync();
 
         await AssertDatabaseHoldsAsync(LasVegas, Norris);
     }
@@ -221,6 +246,126 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         Assert.True(job.ExecuteTask!.IsCompleted);
         Assert.False(job.ExecuteTask.IsFaulted);
         Assert.DoesNotContain(logger.Entries, e => e.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task SavesResultsOfDueRaceRightAfterStart()
+    {
+        provider.Races = [LasVegas];
+        provider.Results = NorrisWins;
+
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await saves.Count.WaitForAsync(2);
+        await StopJobAsync();
+
+        Assert.Equal([(2026, 21, "vegas")], provider.ResultsRequests);
+        Assert.Equal("norris", await ReadPoleAsync("vegas"));
+    }
+
+    [Fact]
+    public async Task FetchesAtMostOneRacePerCheckAndNoneTwiceOnceSaved()
+    {
+        provider.Races = [LasVegas, Qatar];
+        provider.Results = NorrisWins;
+        var calendarSyncsAtRequest = new List<int>();
+        provider.OnResultsRequested = () =>
+        {
+            calendarSyncsAtRequest.Add(provider.RacesCalls.Count);
+            MoveToCheckAfter(RaceSyncJob.SyncInterval);
+        };
+
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await provider.RacesCalls.WaitForAsync(3);
+        await StopJobAsync();
+
+        Assert.Equal([1, 2], calendarSyncsAtRequest);
+        Assert.Equal([(2026, 21, "vegas"), (2026, 22, "losail")], provider.ResultsRequests);
+    }
+
+    [Theory]
+    [InlineData("429")]
+    [InlineData("timeout")]
+    [InlineData("not published")]
+    public async Task RetriesSameRaceOnlyAfterRetryIntervalWhileOtherRacesAreFetched(string outcome)
+    {
+        provider.Races = [LasVegas, Qatar, AbuDhabi];
+        provider.ResultsError = outcome == "not published" ? null : JolpicaError(outcome);
+
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await provider.ResultsCalls.WaitForAsync(1);
+        MoveToCheckAfter(RaceSyncJob.CheckInterval);
+        await provider.ResultsCalls.WaitForAsync(2);
+        MoveToCheckAfter(RaceSyncJob.ResultsRetryInterval - (2 * RaceSyncJob.CheckInterval));
+        await provider.ResultsCalls.WaitForAsync(3);
+        MoveToCheckAfter(RaceSyncJob.CheckInterval);
+        await provider.ResultsCalls.WaitForAsync(4);
+        await StopJobAsync();
+
+        Assert.Equal(["vegas", "losail", "yas_marina", "vegas"], provider.ResultsRequests.Select(r => r.CircuitId));
+    }
+
+    [Fact]
+    public async Task SavesResultsPublishedBeforeTheRetry()
+    {
+        provider.Races = [LasVegas];
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await provider.ResultsCalls.WaitForAsync(1);
+        provider.Results = NorrisWins;
+
+        MoveToCheckAfter(RaceSyncJob.ResultsRetryInterval);
+        await saves.Count.WaitForAsync(2);
+        await StopJobAsync();
+
+        Assert.Equal("norris", await ReadPoleAsync("vegas"));
+    }
+
+    [Theory]
+    [InlineData("429")]
+    [InlineData("timeout")]
+    [InlineData("invalid")]
+    public async Task LogsErrorAndKeepsRunningWhenResultsCallFails(string failure)
+    {
+        provider.Races = [LasVegas];
+        var error = JolpicaError(failure);
+        provider.ResultsError = error;
+
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await logger.Errors.WaitForAsync(1);
+
+        var entry = Assert.Single(logger.Entries, e => e.Level >= LogLevel.Error);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(error, entry.Exception);
+        Assert.False(job.ExecuteTask!.IsCompleted);
+    }
+
+    [Fact]
+    public async Task SavesResultsWhenLaterCalendarSyncFails()
+    {
+        provider.Races = [LasVegas, Qatar];
+        provider.Results = NorrisWins;
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await saves.Count.WaitForAsync(2);
+        provider.RacesError = JolpicaError("500");
+
+        MoveToCheckAfter(RaceSyncJob.SyncInterval);
+        await saves.Count.WaitForAsync(3);
+        await StopJobAsync();
+
+        Assert.Equal(1, logger.Errors.Count);
+        Assert.Equal("norris", await ReadPoleAsync("losail"));
+    }
+
+    private void MoveToCheckAfter(TimeSpan elapsed)
+    {
+        clock.AdjustTime(clock.GetUtcNow() + elapsed - RaceSyncJob.CheckInterval);
+        clock.Advance(RaceSyncJob.CheckInterval);
+    }
+
+    private async Task<string?> ReadPoleAsync(string circuitId)
+    {
+        await using var db = NewContext();
+        return await db.Races.AsNoTracking().Where(r => r.CircuitId == circuitId).Select(r => r.PoleDriver!.JolpicaId)
+            .SingleAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task StopJobAsync()

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PitWall.Data.Races;
 
 namespace PitWall.Tests.Business;
@@ -10,6 +11,7 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
     private volatile Exception? driversError;
     private volatile PublishedResults? results;
     private volatile Exception? resultsError;
+    private readonly ConcurrentQueue<(int Season, int Round, string CircuitId)> resultsRequests = new();
 
     public IReadOnlyList<ScheduledRace> Races { get => races; set => races = value; }
 
@@ -26,6 +28,10 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
     public EventCounter RacesCalls { get; } = new();
 
     public EventCounter ResultsCalls { get; } = new();
+
+    public IReadOnlyList<(int Season, int Round, string CircuitId)> ResultsRequests => [.. resultsRequests];
+
+    public Action? OnResultsRequested { get; set; }
 
     public Task<IReadOnlyList<ScheduledRace>> GetRacesAsync(CancellationToken cancellationToken)
     {
@@ -46,10 +52,13 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
 
     public Task<PublishedResults?> GetResultsAsync(int season, int round, string circuitId, CancellationToken cancellationToken)
     {
-        ResultsCalls.Increment();
+        var published = Results;
         var error = ResultsError;
+        resultsRequests.Enqueue((season, round, circuitId));
+        OnResultsRequested?.Invoke();
+        ResultsCalls.Increment();
         return error is null
-            ? Task.FromResult(Results)
+            ? Task.FromResult(published)
             : Task.FromException<PublishedResults?>(error);
     }
 }
