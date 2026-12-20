@@ -82,7 +82,9 @@ public sealed class LeagueEndpointTests : IDisposable
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("123456789012345678901234567890123456789012345678901")]
-    public async Task RejectsMissingBlankOrTooLongName(string? name)
+    [InlineData("Nedjeljna\u0000liga")]
+    [InlineData("Nedjeljna\nliga")]
+    public async Task RejectsInvalidName(string? name)
     {
         using var client = ClientFor("ana");
 

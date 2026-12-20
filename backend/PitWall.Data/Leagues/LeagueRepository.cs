@@ -5,14 +5,14 @@ namespace PitWall.Data.Leagues;
 
 public class LeagueRepository(PitWallDbContext db)
 {
-    public const int MaxLeaguesPerUser = 100;
+    public const int MaxListedLeagues = 100;
 
     public Task<List<League>> GetForUserAsync(int userId, CancellationToken cancellationToken) =>
         db.Leagues.AsNoTracking()
             .Where(l => l.Memberships.Any(m => m.UserId == userId))
             .OrderBy(l => l.Name)
             .ThenBy(l => l.Id)
-            .Take(MaxLeaguesPerUser)
+            .Take(MaxListedLeagues)
             .ToListAsync(cancellationToken);
 
     public Task<bool> InviteCodeExistsAsync(string inviteCode, CancellationToken cancellationToken) =>
