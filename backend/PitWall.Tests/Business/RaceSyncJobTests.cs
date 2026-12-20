@@ -376,26 +376,36 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         await saves.Count.WaitForAsync(3);
         await StopJobAsync();
 
-        await using var db = NewContext();
-        var scores = await db.PredictionScores.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal([3, 5, 0, 0, 2], scores.OrderBy(s => s.Rule).Select(s => s.Points));
+        Assert.Equal([3, 5, 0, 0, 2], await ReadPointsAsync());
     }
 
     [Fact]
     public async Task LogsErrorAndScoresAgainAtTheNextCheckWhenScoringFails()
     {
-        await using (var db = NewContext())
-        {
-            await db.Database.ExecuteSqlAsync($"DROP TABLE PredictionScores", TestContext.Current.CancellationToken);
-        }
-
+        await AddLasVegasPredictionAsync();
+        provider.Races = [LasVegas];
+        provider.Results = NorrisWins;
+        await using var db = NewContext();
+        await db.Database.ExecuteSqlAsync(
+            $"ALTER TABLE PredictionScores RENAME TO UnavailableScores", TestContext.Current.CancellationToken);
         await job.StartAsync(TestContext.Current.CancellationToken);
         await logger.Errors.WaitForAsync(1);
-        clock.Advance(RaceSyncJob.CheckInterval);
-        await logger.Errors.WaitForAsync(2);
+        await db.Database.ExecuteSqlAsync(
+            $"ALTER TABLE UnavailableScores RENAME TO PredictionScores", TestContext.Current.CancellationToken);
 
-        Assert.All(logger.Entries, entry => Assert.IsType<SqliteException>(entry.Exception));
-        Assert.False(job.ExecuteTask!.IsCompleted);
+        clock.Advance(RaceSyncJob.CheckInterval);
+        await saves.Count.WaitForAsync(3);
+        await StopJobAsync();
+
+        Assert.IsType<SqliteException>(Assert.Single(logger.Entries).Exception);
+        Assert.Equal([3, 5, 0, 0, 2], await ReadPointsAsync());
+    }
+
+    private async Task<IEnumerable<int>> ReadPointsAsync()
+    {
+        await using var db = NewContext();
+        var scores = await db.PredictionScores.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        return scores.OrderBy(s => s.Rule).Select(s => s.Points);
     }
 
     private async Task AddLasVegasPredictionAsync()
