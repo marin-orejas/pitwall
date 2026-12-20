@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
@@ -15,8 +16,12 @@ internal class FirebaseEmailAuthClient @Inject constructor(
     override suspend fun signIn(email: String, password: String): EmailAuthResult =
         runAuth { auth.signInWithEmailAndPassword(email, password).await() }
 
-    override suspend fun register(email: String, password: String): EmailAuthResult =
-        runAuth { auth.createUserWithEmailAndPassword(email, password).await() }
+    override suspend fun register(name: String, email: String, password: String): EmailAuthResult =
+        runAuth {
+            val user = auth.createUserWithEmailAndPassword(email, password).await().user
+            user?.updateProfile(userProfileChangeRequest { displayName = name })?.await()
+            user?.getIdToken(true)?.await()
+        }
 }
 
 internal suspend fun runAuth(request: suspend () -> Unit): EmailAuthResult =
