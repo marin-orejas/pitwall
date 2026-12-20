@@ -28,6 +28,17 @@ public sealed class DevClockEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task DemoStartsBeforeTheLasVegasRaceWeekend()
+    {
+        using var demo = InEnvironment("Demo");
+        using var client = demo.CreateClient();
+
+        var time = await GetTimeAsync(client);
+
+        AssertJustAfter(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero), time);
+    }
+
+    [Fact]
     public async Task SetsTheTimeReturnedByGetTime()
     {
         using var demo = InEnvironment("Demo");

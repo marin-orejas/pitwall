@@ -11,6 +11,10 @@ var isDemo = builder.Environment.IsEnvironment("Demo");
 if (isDemo)
 {
     builder.Configuration.AddUserSecrets<Program>(optional: true);
+    builder.Services.AddOptions<DemoOptions>()
+        .BindConfiguration(DemoOptions.SectionName)
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
     builder.Services.AddSingleton<SimulatedTimeProvider>();
     builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<SimulatedTimeProvider>());
 }
