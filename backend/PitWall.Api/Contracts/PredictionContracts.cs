@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using PitWall.Business.Predictions;
+using PitWall.Data.Entities;
 
 namespace PitWall.Api.Contracts;
 
@@ -20,4 +22,14 @@ public record PredictionResponse(
     int FirstDriverId,
     int SecondDriverId,
     int ThirdDriverId,
-    int FastestLapDriverId);
+    int FastestLapDriverId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PredictionResultResponse? Result);
+
+public record PredictionResultResponse(
+    DriverResponse Pole,
+    IReadOnlyList<DriverResponse> Podium,
+    DriverResponse? FastestLap,
+    int Points,
+    IReadOnlyList<RuleScoreResponse> Scores);
+
+public record RuleScoreResponse(ScoringRule Rule, int Points);

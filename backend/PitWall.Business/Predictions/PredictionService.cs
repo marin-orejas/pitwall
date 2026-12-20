@@ -1,3 +1,4 @@
+using PitWall.Business.Scoring;
 using PitWall.Data.Entities;
 using PitWall.Data.Predictions;
 using PitWall.Data.Races;
@@ -20,6 +21,25 @@ public class PredictionService(
     {
         var prediction = await predictions.FindAsync(userId, raceId, cancellationToken);
         return prediction is null ? null : PredictionPicks.From(prediction);
+    }
+
+    public async Task<PredictionResult?> GetResultAsync(int userId, int raceId, CancellationToken cancellationToken)
+    {
+        var prediction = await predictions.FindScoredAsync(userId, raceId, cancellationToken);
+        if (prediction is null)
+        {
+            return null;
+        }
+
+        var race = prediction.Race!;
+        var outcome = RaceOutcome.From(race);
+        var names = race.Results.ToDictionary(r => r.DriverId, r => DriverSummary.From(r.Driver!));
+        return new PredictionResult(
+            DriverSummary.From(race.PoleDriver!),
+            outcome.Podium.Select(driverId => names[driverId]).ToList(),
+            outcome.FastestLapDriverId is { } fastestLapDriverId ? names[fastestLapDriverId] : null,
+            prediction.Scores.Sum(s => s.Points),
+            prediction.Scores.OrderBy(s => s.Rule).Select(s => new RuleScore(s.Rule, s.Points)).ToList());
     }
 
     public async Task<SavePredictionResult> SaveAsync(
