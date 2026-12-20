@@ -41,6 +41,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         connection.Open();
         var collection = new ServiceCollection();
         collection.AddDbContext<PitWallDbContext>(options => options.UseSqlite(connection).AddInterceptors(saves));
+        collection.AddSingleton<TimeProvider>(clock);
         collection.AddScoped<CalendarRepository>();
         collection.AddScoped<CalendarSyncService>();
         collection.AddSingleton<ILogger<CalendarSyncService>>(NullLogger<CalendarSyncService>.Instance);

@@ -24,4 +24,7 @@ public class Race
     public bool IsCancelled { get; set; }
 
     public List<Session> Sessions { get; set; } = [];
+
+    public DateTimeOffset? StartOf(SessionType type) =>
+        Sessions.SingleOrDefault(s => s.Type == type)?.StartsAt.ToUniversalTime();
 }
