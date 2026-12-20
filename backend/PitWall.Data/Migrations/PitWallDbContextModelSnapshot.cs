@@ -68,6 +68,56 @@ namespace PitWall.Data.Migrations
                     b.ToTable("Drivers");
                 });
 
+            modelBuilder.Entity("PitWall.Data.Entities.League", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("InviteCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviteCode")
+                        .IsUnique();
+
+                    b.ToTable("Leagues");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.Membership", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("LeagueId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("LeagueId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("Memberships");
+                });
+
             modelBuilder.Entity("PitWall.Data.Entities.Prediction", b =>
                 {
                     b.Property<int>("Id")
@@ -226,6 +276,21 @@ namespace PitWall.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("PitWall.Data.Entities.Membership", b =>
+                {
+                    b.HasOne("PitWall.Data.Entities.League", null)
+                        .WithMany("Memberships")
+                        .HasForeignKey("LeagueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PitWall.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PitWall.Data.Entities.Prediction", b =>
                 {
                     b.HasOne("PitWall.Data.Entities.Driver", null)
@@ -278,6 +343,11 @@ namespace PitWall.Data.Migrations
                         .HasForeignKey("RaceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.League", b =>
+                {
+                    b.Navigation("Memberships");
                 });
 
             modelBuilder.Entity("PitWall.Data.Entities.Race", b =>

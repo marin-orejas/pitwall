@@ -15,6 +15,10 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
 
     public DbSet<Prediction> Predictions => Set<Prediction>();
 
+    public DbSet<League> Leagues => Set<League>();
+
+    public DbSet<Membership> Memberships => Set<Membership>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Race>(race =>
@@ -62,6 +66,20 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.SecondDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.ThirdDriverId).OnDelete(DeleteBehavior.Restrict);
             prediction.HasOne<Driver>().WithMany().HasForeignKey(p => p.FastestLapDriverId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<League>(league =>
+        {
+            league.HasIndex(l => l.InviteCode).IsUnique();
+            league.Property(l => l.Name).HasMaxLength(League.NameMaxLength);
+            league.Property(l => l.InviteCode).HasMaxLength(League.InviteCodeLength);
+            league.HasMany(l => l.Memberships).WithOne().HasForeignKey(m => m.LeagueId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Membership>(membership =>
+        {
+            membership.HasIndex(m => new { m.LeagueId, m.UserId }).IsUnique();
+            membership.HasOne<User>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
