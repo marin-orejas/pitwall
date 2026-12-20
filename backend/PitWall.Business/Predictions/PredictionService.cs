@@ -4,7 +4,11 @@ using PitWall.Data.Races;
 
 namespace PitWall.Business.Predictions;
 
-public class PredictionService(PredictionRepository predictions, DriverRepository drivers, RaceRepository races)
+public class PredictionService(
+    PredictionRepository predictions,
+    DriverRepository drivers,
+    RaceRepository races,
+    LockPolicy lockPolicy)
 {
     public async Task<IReadOnlyList<DriverSummary>> GetDriversAsync(CancellationToken cancellationToken)
     {
@@ -31,9 +35,15 @@ public class PredictionService(PredictionRepository predictions, DriverRepositor
         PredictionPicks picks,
         CancellationToken cancellationToken)
     {
-        if (await races.FindAsync(raceId, cancellationToken) is null)
+        var race = await races.FindAsync(raceId, cancellationToken);
+        if (race is null)
         {
             return new SavePredictionResult(SavePredictionStatus.RaceNotFound, []);
+        }
+
+        if (lockPolicy.IsLocked(race))
+        {
+            return new SavePredictionResult(SavePredictionStatus.Locked, []);
         }
 
         var errors = Validate(picks, await drivers.GetActiveAsync(cancellationToken));

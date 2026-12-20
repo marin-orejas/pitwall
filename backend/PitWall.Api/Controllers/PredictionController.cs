@@ -59,6 +59,8 @@ public class PredictionController(PredictionService predictionService, RaceServi
         {
             case SavePredictionStatus.RaceNotFound:
                 return NotFound();
+            case SavePredictionStatus.Locked:
+                return Conflict();
             case SavePredictionStatus.Invalid:
                 foreach (var error in result.Errors)
                 {

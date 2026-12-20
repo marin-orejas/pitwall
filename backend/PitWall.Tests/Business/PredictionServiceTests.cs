@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using PitWall.Business.Predictions;
 using PitWall.Data;
 using PitWall.Data.Entities;
@@ -12,12 +13,16 @@ public sealed class PredictionServiceTests : IDisposable
 {
     private const int UnknownId = 9999;
 
+    private static readonly DateTimeOffset VegasQualifyingStart = new(2026, 11, 21, 4, 0, 0, TimeSpan.Zero);
+
     private readonly SqliteConnection connection = new("DataSource=:memory:");
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero));
     private readonly User ana = NewUser("ana");
     private readonly User ivo = NewUser("ivo");
     private readonly Race australia = NewRace("albert_park", 1);
     private readonly Race china = NewRace("shanghai", 2);
     private readonly Race cancelledRace = NewRace("imola", 3, isCancelled: true);
+    private readonly Race vegas = NewRace("vegas", 21);
     private readonly Driver verstappen = NewDriver("Max", "Verstappen");
     private readonly Driver ralfSchumacher = NewDriver("Ralf", "Schumacher");
     private readonly Driver michaelSchumacher = NewDriver("Michael", "Schumacher");
@@ -31,7 +36,8 @@ public sealed class PredictionServiceTests : IDisposable
         using var db = NewContext();
         db.Database.EnsureCreated();
         db.Users.AddRange(ana, ivo);
-        db.Races.AddRange(australia, china, cancelledRace);
+        vegas.Sessions.Add(new Session { Type = SessionType.Qualifying, StartsAt = VegasQualifyingStart });
+        db.Races.AddRange(australia, china, cancelledRace, vegas);
         db.Drivers.AddRange(verstappen, ralfSchumacher, michaelSchumacher, norris, albon, inactiveHerta);
         db.SaveChanges();
     }
@@ -228,6 +234,45 @@ public sealed class PredictionServiceTests : IDisposable
         Assert.Empty(await ReadPredictionsAsync());
     }
 
+    [Fact]
+    public async Task LockedRaceRejectsNewPrediction()
+    {
+        clock.SetUtcNow(VegasQualifyingStart);
+
+        var result = await SaveAsync(ana, vegas.Id, ValidPicks);
+
+        AssertLocked(result);
+        Assert.Empty(await ReadPredictionsAsync());
+    }
+
+    [Fact]
+    public async Task LockedRaceKeepsExistingPredictionReadable()
+    {
+        await StoreAsync(NewPrediction(ana, vegas, ValidPicks));
+        clock.SetUtcNow(VegasQualifyingStart);
+
+        var result = await SaveAsync(ana, vegas.Id, OtherValidPicks);
+
+        AssertLocked(result);
+        Assert.Equal(ValidPicks, await GetAsync(ana, vegas));
+    }
+
+    [Fact]
+    public async Task LockedRaceRejectsInvalidPicksAsLocked()
+    {
+        clock.SetUtcNow(VegasQualifyingStart);
+
+        var result = await SaveAsync(ana, vegas.Id, ValidPicks with { PoleDriverId = UnknownId });
+
+        AssertLocked(result);
+    }
+
+    private static void AssertLocked(SavePredictionResult result)
+    {
+        Assert.Equal(SavePredictionStatus.Locked, result.Status);
+        Assert.Empty(result.Errors);
+    }
+
     private static void AssertSaved(SavePredictionResult result)
     {
         Assert.Equal(SavePredictionStatus.Saved, result.Status);
@@ -245,8 +290,8 @@ public sealed class PredictionServiceTests : IDisposable
     private PitWallDbContext NewContext() =>
         new(new DbContextOptionsBuilder<PitWallDbContext>().UseSqlite(connection).Options);
 
-    private static PredictionService NewService(PitWallDbContext db) =>
-        new(new PredictionRepository(db), new DriverRepository(db), new RaceRepository(db));
+    private PredictionService NewService(PitWallDbContext db) =>
+        new(new PredictionRepository(db), new DriverRepository(db), new RaceRepository(db), new LockPolicy(clock));
 
     private async Task<SavePredictionResult> SaveAsync(User user, int raceId, PredictionPicks picks)
     {

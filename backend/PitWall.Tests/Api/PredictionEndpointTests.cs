@@ -10,9 +10,11 @@ namespace PitWall.Tests.Api;
 public sealed class PredictionEndpointTests : IDisposable
 {
     private static readonly Uri Drivers = new("/api/drivers", UriKind.Relative);
+    private static readonly DateTimeOffset AbuDhabiQualifyingStart = new(2026, 12, 5, 14, 0, 0, TimeSpan.Zero);
 
     private readonly PitWallApiFactory factory = new();
     private readonly Race vegas = NewRace("vegas", 21);
+    private readonly Race abuDhabi = NewRace("yas_marina", 23);
     private readonly Race cancelledRace = NewRace("imola", 7, isCancelled: true);
     private readonly Driver albon = NewDriver("Alexander", "Albon");
     private readonly Driver norris = NewDriver("Lando", "Norris");
@@ -162,6 +164,37 @@ public sealed class PredictionEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Returns409WhenMainQualifyingHasStarted()
+    {
+        await SeedAsync();
+        using var client = ClientFor("ana");
+        factory.Clock.SetUtcNow(AbuDhabiQualifyingStart);
+
+        var response = await PutAsync(client, abuDhabi.Id, ValidPrediction());
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal(409, body.GetProperty("status").GetInt32());
+        Assert.Empty(await ReadPredictionsAsync());
+    }
+
+    [Fact]
+    public async Task PredictionSavedBeforeLockIsReturnedAfterLock()
+    {
+        await SeedAsync();
+        using var client = ClientFor("ana");
+        var saved = await PutAsync(client, abuDhabi.Id, ValidPrediction());
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        factory.Clock.SetUtcNow(AbuDhabiQualifyingStart);
+
+        var prediction = await client.GetFromJsonAsync<Dictionary<string, int>>(
+            PredictionUri(abuDhabi.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ValidPrediction(), prediction);
+    }
+
+    [Fact]
     public async Task Returns401WithoutToken()
     {
         await SeedAsync();
@@ -226,7 +259,8 @@ public sealed class PredictionEndpointTests : IDisposable
     private Task<int> SeedAsync() =>
         factory.QueryAsync(db =>
         {
-            db.Races.AddRange(vegas, cancelledRace);
+            abuDhabi.Sessions.Add(new Session { Type = SessionType.Qualifying, StartsAt = AbuDhabiQualifyingStart });
+            db.Races.AddRange(vegas, abuDhabi, cancelledRace);
             db.Drivers.AddRange(verstappen, russell, norris, albon, inactiveHerta);
             return db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });

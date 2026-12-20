@@ -13,6 +13,7 @@ public enum SavePredictionStatus
 {
     Saved,
     RaceNotFound,
+    Locked,
     Invalid,
 }
 
