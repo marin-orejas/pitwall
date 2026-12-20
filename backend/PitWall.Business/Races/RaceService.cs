@@ -1,3 +1,4 @@
+using PitWall.Business.Predictions;
 using PitWall.Data.Entities;
 using PitWall.Data.Races;
 
@@ -33,7 +34,7 @@ public class RaceService(RaceRepository races, TimeProvider timeProvider)
             .ToList();
         return new RaceWeekend(
             race.Id, race.Season, race.Round, race.Name, race.CircuitName, race.Locality, race.Country,
-            StatusAt(RaceStart(race)), sessions);
+            StatusAt(RaceStart(race)), LockPolicy.LocksAt(race), sessions);
     }
 
     private static DateTimeOffset? RaceStart(Race race) =>

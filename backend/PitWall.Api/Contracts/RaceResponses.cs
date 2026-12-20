@@ -22,6 +22,7 @@ public record RaceDetailResponse(
     string Locality,
     string Country,
     RaceStatus Status,
+    DateTimeOffset? PredictionLocksAt,
     IReadOnlyList<SessionResponse> Sessions);
 
 public record SessionResponse(SessionType Type, DateTimeOffset StartsAt);
