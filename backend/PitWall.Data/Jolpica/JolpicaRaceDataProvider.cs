@@ -41,6 +41,11 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
         }
 
         var results = race.Results ?? throw Invalid("Results");
+        if (results.Count == 0)
+        {
+            return null;
+        }
+
         var drivers = results.Select(result => ToDriverResult(result ?? throw Invalid("Results"))).ToList();
         var qualifying = await GetRaceAsync($"{season}/{round}/qualifying", circuitId, cancellationToken);
         return qualifying is null ? null : new PublishedResults(ToPoleDriver(qualifying), drivers);

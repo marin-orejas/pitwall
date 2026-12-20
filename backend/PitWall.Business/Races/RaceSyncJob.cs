@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PitWall.Data.Entities;
 
 namespace PitWall.Business.Races;
 
@@ -46,6 +47,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
 
     private async Task SyncResultsAsync(DateTimeOffset now, CancellationToken stoppingToken)
     {
+        Race? race = null;
         try
         {
             using var scope = scopes.CreateScope();
@@ -54,7 +56,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
                 .Where(attempt => (now - attempt.Value).Duration() < ResultsRetryInterval)
                 .Select(attempt => attempt.Key)
                 .ToList();
-            var race = await results.FindDueRaceAsync(recentlyTried, stoppingToken);
+            race = await results.FindDueRaceAsync(recentlyTried, stoppingToken);
             if (race is not null)
             {
                 resultsAttempts[race.Id] = now;
@@ -63,7 +65,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
-            LogResultsSyncFailed(logger, exception);
+            LogResultsSyncFailed(logger, race?.Season, race?.Round, exception);
         }
     }
 
@@ -82,6 +84,6 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
     [LoggerMessage(Level = LogLevel.Error, Message = "Race calendar sync failed; the next sync runs at the next interval")]
     private static partial void LogSyncFailed(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Race results sync failed; the job continues at the next check")]
-    private static partial void LogResultsSyncFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Results sync of race {Season}/{Round} failed; the same race is tried again after the retry interval")]
+    private static partial void LogResultsSyncFailed(ILogger logger, int? season, int? round, Exception exception);
 }

@@ -402,6 +402,18 @@ public class JolpicaRaceDataProviderTests
     }
 
     [Fact]
+    public async Task ReturnsNullAfterOneRequestWhenRaceHasNoResultsYet()
+    {
+        const string race = """{"season":"2026","round":"21","Circuit":{"circuitId":"vegas"},"Results":[]}""";
+        using var handler = LasVegasHandler(results: RacesResponse(race));
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.Null(results);
+        Assert.Equal([ResultsPath], handler.Requests.Select(r => r.AbsolutePath));
+    }
+
+    [Fact]
     public async Task ReturnsNullWhenQualifyingIsNotPublished()
     {
         using var handler = LasVegasHandler(qualifying: NotPublishedResponse);
