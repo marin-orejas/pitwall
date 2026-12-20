@@ -17,14 +17,14 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
     public async Task<IReadOnlyList<ScheduledRace>> GetRacesAsync(CancellationToken cancellationToken)
     {
-        var data = await GetAsync("races", cancellationToken);
+        var data = await GetAsync($"{Season}/races", cancellationToken);
         var races = data.RaceTable?.Races ?? throw Invalid("RaceTable.Races");
         return races.Select(race => ToScheduledRace(race ?? throw Invalid("Races"))).ToList();
     }
 
     public async Task<IReadOnlyList<SeasonDriver>> GetDriversAsync(CancellationToken cancellationToken)
     {
-        var data = await GetAsync("driverstandings", cancellationToken);
+        var data = await GetAsync($"{Season}/driverstandings", cancellationToken);
         var lists = data.StandingsTable?.StandingsLists ?? throw Invalid("StandingsTable.StandingsLists");
         return lists
             .SelectMany(list => list?.DriverStandings ?? throw Invalid("DriverStandings"))
@@ -32,9 +32,35 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
             .ToList();
     }
 
-    private async Task<MRDataDto> GetAsync(string resource, CancellationToken cancellationToken)
+    public async Task<PublishedResults?> GetResultsAsync(int season, int round, string circuitId, CancellationToken cancellationToken)
     {
-        var uri = new Uri($"{Season}/{resource}/?limit={PageLimit}", UriKind.Relative);
+        var race = await GetRaceAsync($"{season}/{round}/results", circuitId, cancellationToken);
+        if (race is null)
+        {
+            return null;
+        }
+
+        var results = race.Results ?? throw Invalid("Results");
+        var drivers = results.Select(result => ToDriverResult(result ?? throw Invalid("Results"))).ToList();
+        var qualifying = await GetRaceAsync($"{season}/{round}/qualifying", circuitId, cancellationToken);
+        return qualifying is null ? null : new PublishedResults(ToPoleDriver(qualifying), drivers);
+    }
+
+    private async Task<RaceDto?> GetRaceAsync(string path, string circuitId, CancellationToken cancellationToken)
+    {
+        var data = await GetAsync(path, cancellationToken);
+        var races = data.RaceTable?.Races ?? throw Invalid("RaceTable.Races");
+        if (races.Count == 0)
+        {
+            return null;
+        }
+
+        return races[0]?.Circuit?.CircuitId == circuitId ? races[0] : throw Invalid("Circuit.circuitId");
+    }
+
+    private async Task<MRDataDto> GetAsync(string path, CancellationToken cancellationToken)
+    {
+        var uri = new Uri($"{path}/?limit={PageLimit}", UriKind.Relative);
         using var response = await httpClient.GetAsync(uri, cancellationToken);
         response.EnsureSuccessStatusCode();
         try
@@ -91,6 +117,20 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
         sessions.Add(new ScheduledSession(type, startsAt));
     }
 
+    private static DriverResult ToDriverResult(ResultDto result) =>
+        new(
+            ToSeasonDriver(result.Driver ?? throw Invalid("Results.Driver")),
+            ParseNumber(result.Position, "position"),
+            Required(result.PositionText, "positionText", RaceResult.PositionTextMaxLength),
+            Required(result.Status, "status", RaceResult.StatusMaxLength),
+            result.FastestLap?.Rank is null ? null : ParseNumber(result.FastestLap.Rank, "FastestLap.rank"));
+
+    private static SeasonDriver ToPoleDriver(RaceDto race)
+    {
+        var results = race.QualifyingResults ?? throw Invalid("QualifyingResults");
+        return ToSeasonDriver(results.Find(result => result?.Position == "1")?.Driver ?? throw Invalid("QualifyingResults.Driver"));
+    }
+
     private static SeasonDriver ToSeasonDriver(DriverDto driver) =>
         new(
             Required(driver.DriverId, "driverId", Driver.JolpicaIdMaxLength),
@@ -129,7 +169,18 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
         SessionDto? ThirdPractice,
         SessionDto? SprintQualifying,
         SessionDto? Sprint,
-        SessionDto? Qualifying);
+        SessionDto? Qualifying,
+        List<ResultDto?>? QualifyingResults,
+        List<ResultDto?>? Results);
+
+    private sealed record ResultDto(
+        string? Position,
+        string? PositionText,
+        string? Status,
+        DriverDto? Driver,
+        FastestLapDto? FastestLap);
+
+    private sealed record FastestLapDto(string? Rank);
 
     private sealed record CircuitDto(string? CircuitId, string? CircuitName, LocationDto? Location);
 

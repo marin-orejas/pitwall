@@ -11,6 +11,11 @@ public class JolpicaRaceDataProviderTests
 {
     private const string RacesPath = "/ergast/f1/2026/races/";
     private const string DriversPath = "/ergast/f1/2026/driverstandings/";
+    private const string ResultsPath = "/ergast/f1/2026/21/results/";
+    private const string QualifyingPath = "/ergast/f1/2026/21/qualifying/";
+    private const string ResultsFixture = "jolpica-results-2026-21.json";
+    private const string QualifyingFixture = "jolpica-qualifying-2026-21.json";
+    private const string NotPublishedResponse = """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"0","RaceTable":{"season":"2026","round":"21","Races":[]}}}""";
 
     [Fact]
     public async Task ParsesNormalWeekendWithFiveSessions()
@@ -306,6 +311,171 @@ public class JolpicaRaceDataProviderTests
         var provider = Provider(handler, 2026);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetDriversAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RequestsResultsThenQualifyingOfGivenSeasonAndRoundWithLimit100()
+    {
+        using var handler = LasVegasHandler();
+        var provider = Provider(handler, 2025);
+
+        await provider.GetResultsAsync(2026, 21, "vegas", TestContext.Current.CancellationToken);
+
+        Assert.Equal([$"{ResultsPath}?limit=100", $"{QualifyingPath}?limit=100"], handler.Requests.Select(r => r.PathAndQuery));
+    }
+
+    [Fact]
+    public async Task TakesPoleFromQualifyingWhenGridPenaltyMovesAnotherDriverToFirstPlace()
+    {
+        using var handler = LasVegasHandler();
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.NotNull(results);
+        Assert.Equal(new SeasonDriver("antonelli", 12, "ANT", "Andrea Kimi", "Antonelli", "Italian"), results.PoleDriver);
+    }
+
+    [Fact]
+    public async Task ReturnsEveryDriverOfRaceInResponseOrder()
+    {
+        using var handler = LasVegasHandler();
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.NotNull(results);
+        Assert.Equal(
+            ["max_verstappen", "norris", "piastri", "antonelli", "lawson", "alonso", "arvid_lindblad", "albon"],
+            results.Drivers.Select(d => d.Driver.JolpicaId));
+    }
+
+    [Fact]
+    public async Task KeepsPositionTextAndStatusOfRetiredAndUnclassifiedDrivers()
+    {
+        using var handler = LasVegasHandler();
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.NotNull(results);
+        Assert.Equal(
+            [
+                new DriverResult(new SeasonDriver("alonso", 14, "ALO", "Fernando", "Alonso", "Spanish"), 19, "19", "Retired", 19),
+                new DriverResult(new SeasonDriver("arvid_lindblad", 41, "LIN", "Arvid", "Lindblad", "British"), 20, "R", "Retired", 16),
+                new DriverResult(new SeasonDriver("albon", 23, "ALB", "Alexander", "Albon", "Thai"), 22, "W", "Did not start", null),
+            ],
+            results.Drivers.Where(d => d.Status != "Finished"));
+    }
+
+    [Fact]
+    public async Task ReadsFastestLapRankOfDriverOutsidePodium()
+    {
+        using var handler = LasVegasHandler();
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.NotNull(results);
+        var fastest = Assert.Single(results.Drivers, d => d.FastestLapRank == 1);
+        Assert.Equal("lawson", fastest.Driver.JolpicaId);
+        Assert.Equal(14, fastest.Position);
+    }
+
+    [Fact]
+    public async Task LeavesFastestLapRankEmptyWhenRaceHasNoFastestLap()
+    {
+        using var handler = LasVegasHandler(results: Replaced(ResultsFixture, "\"FastestLap\":", "\"Other\":"));
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.NotNull(results);
+        Assert.Equal(8, results.Drivers.Count);
+        Assert.All(results.Drivers, d => Assert.Null(d.FastestLapRank));
+    }
+
+    [Fact]
+    public async Task ReturnsNullAfterOneRequestWhenRaceResultsAreNotPublished()
+    {
+        using var handler = LasVegasHandler(results: NotPublishedResponse);
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.Null(results);
+        Assert.Equal([ResultsPath], handler.Requests.Select(r => r.AbsolutePath));
+    }
+
+    [Fact]
+    public async Task ReturnsNullWhenQualifyingIsNotPublished()
+    {
+        using var handler = LasVegasHandler(qualifying: NotPublishedResponse);
+
+        var results = await GetLasVegasResultsAsync(handler);
+
+        Assert.Null(results);
+        Assert.Equal([ResultsPath, QualifyingPath], handler.Requests.Select(r => r.AbsolutePath));
+    }
+
+    [Theory]
+    [InlineData("\"circuitId\":\"vegas\"", "\"circuitId\":\"losail\"")]
+    [InlineData("\"Results\":", "\"Other\":")]
+    [InlineData("\"position\":\"1\",", "")]
+    [InlineData("\"position\":\"1\",", "\"position\":\"x\",")]
+    [InlineData("\"positionText\":\"W\",", "")]
+    [InlineData(",\"status\":\"Did not start\"", "")]
+    [InlineData("\"Driver\":{\"driverId\":\"albon\"", "\"Other\":{\"driverId\":\"albon\"")]
+    [InlineData("\"rank\":\"1\"", "\"rank\":\"x\"")]
+    public async Task RejectsRaceResultsWithMissingOrInvalidField(string valid, string invalid)
+    {
+        using var handler = LasVegasHandler(results: Replaced(ResultsFixture, valid, invalid));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GetLasVegasResultsAsync(handler));
+    }
+
+    [Theory]
+    [InlineData("\"positionText\":\"W\"", "positionText", RaceResult.PositionTextMaxLength)]
+    [InlineData("\"status\":\"Did not start\"", "status", RaceResult.StatusMaxLength)]
+    public async Task RejectsRaceResultsWithTextLongerThanColumn(string valid, string field, int maxLength)
+    {
+        var tooLong = $"\"{field}\":\"{new string('x', maxLength + 1)}\"";
+        using var handler = LasVegasHandler(results: Replaced(ResultsFixture, valid, tooLong));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GetLasVegasResultsAsync(handler));
+    }
+
+    [Theory]
+    [InlineData("\"circuitId\":\"vegas\"", "\"circuitId\":\"losail\"")]
+    [InlineData("\"QualifyingResults\":", "\"Other\":")]
+    [InlineData("\"position\":\"1\"", "\"position\":\"6\"")]
+    [InlineData("\"Driver\":{\"driverId\":\"antonelli\"", "\"Other\":{\"driverId\":\"antonelli\"")]
+    public async Task RejectsQualifyingWithoutPoleOfSameRace(string valid, string invalid)
+    {
+        using var handler = LasVegasHandler(qualifying: Replaced(QualifyingFixture, valid, invalid));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GetLasVegasResultsAsync(handler));
+    }
+
+    [Theory]
+    [InlineData(ResultsPath, HttpStatusCode.TooManyRequests)]
+    [InlineData(ResultsPath, HttpStatusCode.InternalServerError)]
+    [InlineData(QualifyingPath, HttpStatusCode.TooManyRequests)]
+    [InlineData(QualifyingPath, HttpStatusCode.InternalServerError)]
+    public async Task ThrowsHttpRequestExceptionWhenResultsOrQualifyingRequestFails(string path, HttpStatusCode status)
+    {
+        using var handler = LasVegasHandler().Respond(path, status, "{}");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => GetLasVegasResultsAsync(handler));
+    }
+
+    private static StubJolpicaHandler LasVegasHandler(string? results = null, string? qualifying = null) =>
+        new StubJolpicaHandler()
+            .Respond(ResultsPath, results ?? Fixture(ResultsFixture))
+            .Respond(QualifyingPath, qualifying ?? Fixture(QualifyingFixture));
+
+    private static Task<PublishedResults?> GetLasVegasResultsAsync(StubJolpicaHandler handler) =>
+        Provider(handler, 2026).GetResultsAsync(2026, 21, "vegas", TestContext.Current.CancellationToken);
+
+    private static string Replaced(string fixture, string valid, string invalid)
+    {
+        var json = Fixture(fixture);
+        Assert.Contains(valid, json, StringComparison.Ordinal);
+        return json.Replace(valid, invalid, StringComparison.Ordinal);
     }
 
     private static JolpicaRaceDataProvider Provider(StubJolpicaHandler handler, int? season) =>
