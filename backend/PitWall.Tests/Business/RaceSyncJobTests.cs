@@ -176,7 +176,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
     [Theory]
     [InlineData("500")]
     [InlineData("timeout")]
-    public async Task SyncsAtNextTickAfterFailedSync(string failure)
+    public async Task SyncsAgainAfterSyncIntervalWhenSyncFailed(string failure)
     {
         provider.Races = [LasVegas];
         provider.Drivers = [Norris];
@@ -193,7 +193,7 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task DoesNotRetryFailedSyncBeforeNextTick()
+    public async Task DoesNotRetryFailedSyncBeforeSyncInterval()
     {
         provider.RacesError = JolpicaError("429");
         await job.StartAsync(TestContext.Current.CancellationToken);
