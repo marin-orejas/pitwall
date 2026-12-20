@@ -35,7 +35,7 @@ public class LeagueService(LeagueRepository leagues)
 
     public async Task<JoinLeagueResult> JoinAsync(int userId, string inviteCode, CancellationToken cancellationToken)
     {
-        var league = await leagues.FindByInviteCodeAsync(inviteCode.Trim().ToUpperInvariant(), cancellationToken);
+        var league = await leagues.FindByInviteCodeAsync(inviteCode.ToUpperInvariant(), cancellationToken);
         if (league is null)
         {
             return new JoinLeagueResult(JoinLeagueStatus.LeagueNotFound);

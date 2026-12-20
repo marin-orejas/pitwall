@@ -106,7 +106,7 @@ internal class LeaguesViewModel @Inject constructor(
         }
         setJoinStatus(JoinStatus.Joining)
         viewModelScope.launch {
-            leagueRepository.joinLeague(inviteCode.trim()).fold(
+            leagueRepository.joinLeague(inviteCode).fold(
                 onSuccess = { load() },
                 onFailure = { error ->
                     setJoinStatus(

@@ -50,11 +50,11 @@ public class LeaguesController(LeagueService leagueService, UserService userServ
         }
 
         var result = await leagueService.JoinAsync(user.Id, request.InviteCode ?? string.Empty, cancellationToken);
-        return result switch
+        return result.Status switch
         {
-            { Status: JoinLeagueStatus.AlreadyMember } => Conflict(),
-            { League: { } league } => ToResponse(league),
-            _ => NotFound(),
+            JoinLeagueStatus.LeagueNotFound => NotFound(),
+            JoinLeagueStatus.AlreadyMember => Conflict(),
+            _ => ToResponse(result.League!),
         };
     }
 

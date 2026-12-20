@@ -152,7 +152,7 @@ class LeaguesViewModelTest {
         val viewModel = loadedViewModel()
         viewModel.openJoin()
 
-        viewModel.join("WXYZ6789 ")
+        viewModel.join("WXYZ6789")
         advanceUntilIdle()
 
         val joined = League(20, "Obitelj", "WXYZ6789")
