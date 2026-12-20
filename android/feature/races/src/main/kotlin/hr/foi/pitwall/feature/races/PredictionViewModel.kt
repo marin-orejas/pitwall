@@ -8,11 +8,19 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
+import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
+import hr.foi.pitwall.core.domain.RaceRepository
+import hr.foi.pitwall.core.domain.ServerClock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toKotlinDuration
 
 internal enum class PredictionField {
     Pole,
@@ -41,9 +49,14 @@ internal sealed interface PredictionUiState {
         val drivers: List<Driver>,
         val picks: Map<PredictionField, Int> = emptyMap(),
         val saveStatus: SaveStatus = SaveStatus.NotSaved,
+        val timeUntilLock: Duration? = null,
+        val isLocked: Boolean = false,
     ) : PredictionUiState {
         val canSave: Boolean
-            get() = picks.size == PredictionField.entries.size && saveStatus != SaveStatus.Saving
+            get() = canPick && picks.size == PredictionField.entries.size
+
+        val canPick: Boolean
+            get() = !isLocked && saveStatus != SaveStatus.Saving
     }
 }
 
@@ -51,9 +64,12 @@ internal sealed interface PredictionUiState {
 internal class PredictionViewModel @AssistedInject constructor(
     @Assisted private val raceId: Int,
     private val predictionRepository: PredictionRepository,
+    private val raceRepository: RaceRepository,
+    private val serverClock: ServerClock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<PredictionUiState>(PredictionUiState.Loading)
     val uiState: StateFlow<PredictionUiState> = _uiState.asStateFlow()
+    private var savedPicks: Map<PredictionField, Int> = emptyMap()
 
     init {
         load()
@@ -65,7 +81,7 @@ internal class PredictionViewModel @AssistedInject constructor(
 
     fun pick(field: PredictionField, driverId: Int) {
         val state = _uiState.value
-        if (state is PredictionUiState.Success && state.saveStatus != SaveStatus.Saving) {
+        if (state is PredictionUiState.Success && state.canPick) {
             _uiState.value = state.copy(picks = state.picks + (field to driverId), saveStatus = SaveStatus.NotSaved)
         }
     }
@@ -89,11 +105,17 @@ internal class PredictionViewModel @AssistedInject constructor(
         }
         _uiState.value = state.copy(saveStatus = SaveStatus.Saving)
         viewModelScope.launch {
-            val saveStatus = predictionRepository.savePrediction(raceId, prediction).fold(
-                onSuccess = { SaveStatus.Saved },
-                onFailure = { SaveStatus.Failed },
-            )
-            _uiState.value = state.copy(saveStatus = saveStatus)
+            val result = predictionRepository.savePrediction(raceId, prediction)
+            if (result.isSuccess) {
+                savedPicks = state.picks
+            }
+            updateSuccess { current ->
+                when {
+                    current.isLocked || result.exceptionOrNull() is PredictionLockedException -> current.locked()
+                    result.isSuccess -> current.copy(saveStatus = SaveStatus.Saved)
+                    else -> current.copy(saveStatus = SaveStatus.Failed)
+                }
+            }
         }
     }
 
@@ -108,13 +130,46 @@ internal class PredictionViewModel @AssistedInject constructor(
                 _uiState.value = PredictionUiState.Error
                 return@launch
             }
-            _uiState.value = if (drivers.isEmpty()) {
-                PredictionUiState.Empty
-            } else {
-                PredictionUiState.Success(drivers, prediction.picksFrom(drivers))
+            val race = raceRepository.getRace(raceId).getOrElse {
+                _uiState.value = PredictionUiState.Error
+                return@launch
             }
+            serverClock.sync().onFailure {
+                _uiState.value = PredictionUiState.Error
+                return@launch
+            }
+            if (drivers.isEmpty()) {
+                _uiState.value = PredictionUiState.Empty
+                return@launch
+            }
+            savedPicks = prediction.picksFrom(drivers)
+            _uiState.value = PredictionUiState.Success(drivers, savedPicks)
+            race.predictionLocksAt?.let { countDownTo(it) }
         }
     }
+
+    private suspend fun countDownTo(locksAt: Instant) {
+        var timeUntilLock = timeUntil(locksAt)
+        while (timeUntilLock.isPositive()) {
+            updateSuccess { if (it.isLocked) it else it.copy(timeUntilLock = timeUntilLock) }
+            delay(1.seconds)
+            timeUntilLock = timeUntil(locksAt)
+        }
+        updateSuccess { it.locked() }
+    }
+
+    private fun timeUntil(instant: Instant): Duration =
+        java.time.Duration.between(serverClock.now(), instant).toKotlinDuration()
+
+    private fun updateSuccess(change: (PredictionUiState.Success) -> PredictionUiState.Success) {
+        val state = _uiState.value
+        if (state is PredictionUiState.Success) {
+            _uiState.value = change(state)
+        }
+    }
+
+    private fun PredictionUiState.Success.locked() =
+        PredictionUiState.Success(drivers = drivers, picks = savedPicks, isLocked = true)
 
     private fun Prediction?.picksFrom(drivers: List<Driver>): Map<PredictionField, Int> {
         if (this == null) {
