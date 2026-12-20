@@ -152,7 +152,7 @@ internal class PredictionViewModel @AssistedInject constructor(
         var timeUntilLock = timeUntil(locksAt)
         while (timeUntilLock.isPositive()) {
             updateSuccess { if (it.isLocked) it else it.copy(timeUntilLock = timeUntilLock) }
-            delay(1.seconds)
+            delay(minOf(1.seconds, timeUntilLock))
             timeUntilLock = timeUntil(locksAt)
         }
         updateSuccess { it.locked() }

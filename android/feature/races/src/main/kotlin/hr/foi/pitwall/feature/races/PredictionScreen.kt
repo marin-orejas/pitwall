@@ -152,7 +152,7 @@ private fun DriverPicker(
     enabled: Boolean,
     onPick: (Driver) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(enabled) { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it && enabled }) {
         OutlinedTextField(
             value = selected?.fullName().orEmpty(),
@@ -165,7 +165,7 @@ private fun DriverPicker(
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
-        ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             drivers.forEach { driver ->
                 DropdownMenuItem(
                     text = { Text(text = driver.fullName()) },

@@ -11,6 +11,7 @@ import hr.foi.pitwall.core.domain.ServerClock
 import java.io.IOException
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -659,6 +660,18 @@ class PredictionViewModelTest {
             repositoryWithPrediction(),
             clock = serverClock(untilLock = Duration.ZERO),
         )
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun locksOnTimeWhenLessThanASecondIsLeft() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            clock = serverClock(untilLock = 300.milliseconds),
+        )
+
+        passTime(300.milliseconds)
 
         assertEquals(lockedWith(picks), viewModel.uiState.value)
     }
