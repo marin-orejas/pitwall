@@ -30,6 +30,6 @@
     <string name="races_prediction_save">Spremi prognozu</string>
     <string name="races_prediction_saved">Prognoza je spremljena.</string>
     <string name="races_prediction_duplicate_driver">Isti vozač ne može biti na dva mjesta podija.</string>
-    <string name="races_prediction_save_failed">Prognoza nije spremljena. Provjeri vezu i pokušaj ponovno.</string>
+    <string name="races_prediction_save_failed">Prognoza nije spremljena. Pokušaj ponovno kasnije.</string>
     <string name="races_prediction_no_drivers">Popis vozača još nije dostupan.</string>
 </resources>
