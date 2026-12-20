@@ -29,15 +29,19 @@ public class LeagueRepository(PitWallDbContext db)
         db.Leagues.AsNoTracking().SingleOrDefaultAsync(
             l => l.Id == leagueId && l.Memberships.Any(m => m.UserId == userId), cancellationToken);
 
-    public Task<List<MemberPoints>> GetMemberPointsAsync(int leagueId, CancellationToken cancellationToken) =>
+    public Task<List<MemberPoints>> GetMemberPointsAsync(int leagueId, int? raceId, CancellationToken cancellationToken) =>
         db.Users
             .Where(u => db.Memberships.Any(m => m.LeagueId == leagueId && m.UserId == u.Id))
             .Select(u => new
             {
                 u.Id,
                 u.DisplayName,
-                Points = db.Predictions.Where(p => p.UserId == u.Id).SelectMany(p => p.Scores).Sum(s => s.Points),
-                HasScores = db.Predictions.Any(p => p.UserId == u.Id && p.Scores.Any()),
+                Points = db.Predictions
+                    .Where(p => p.UserId == u.Id && (raceId == null || p.RaceId == raceId))
+                    .SelectMany(p => p.Scores)
+                    .Sum(s => s.Points),
+                HasScores = db.Predictions.Any(
+                    p => p.UserId == u.Id && (raceId == null || p.RaceId == raceId) && p.Scores.Any()),
             })
             .OrderByDescending(u => u.Points)
             .ThenBy(u => u.Id)

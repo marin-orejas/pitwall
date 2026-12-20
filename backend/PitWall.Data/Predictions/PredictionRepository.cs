@@ -9,6 +9,14 @@ public class PredictionRepository(PitWallDbContext db)
         db.Predictions.AsNoTracking()
             .SingleOrDefaultAsync(p => p.UserId == userId && p.RaceId == raceId, cancellationToken);
 
+    public Task<List<Prediction>> GetForRaceAsync(
+        int raceId,
+        IReadOnlyCollection<int> userIds,
+        CancellationToken cancellationToken) =>
+        db.Predictions.AsNoTracking()
+            .Where(p => p.RaceId == raceId && userIds.Contains(p.UserId))
+            .ToListAsync(cancellationToken);
+
     public async Task SaveAsync(Prediction prediction, CancellationToken cancellationToken)
     {
         var existing = await db.Predictions

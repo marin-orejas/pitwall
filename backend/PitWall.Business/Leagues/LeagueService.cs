@@ -58,7 +58,7 @@ public class LeagueService(LeagueRepository leagues)
             return null;
         }
 
-        var members = await leagues.GetMemberPointsAsync(leagueId, cancellationToken);
+        var members = await leagues.GetMemberPointsAsync(leagueId, raceId: null, cancellationToken);
         var standings = members
             .Select(member => new Standing(
                 member.UserId,

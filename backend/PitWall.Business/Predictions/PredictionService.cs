@@ -13,7 +13,7 @@ public class PredictionService(
     public async Task<IReadOnlyList<DriverSummary>> GetDriversAsync(CancellationToken cancellationToken)
     {
         var active = await drivers.GetActiveAsync(cancellationToken);
-        return active.Select(d => new DriverSummary(d.Id, d.GivenName, d.FamilyName)).ToList();
+        return active.Select(DriverSummary.From).ToList();
     }
 
     public async Task<PredictionPicks?> GetAsync(int userId, int raceId, CancellationToken cancellationToken)
