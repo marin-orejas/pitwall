@@ -34,11 +34,17 @@ internal class CalendarViewModel @Inject constructor(
     }
 
     fun retry() {
+        _uiState.value = CalendarUiState.Loading
         load()
     }
 
+    fun refresh() {
+        if (_uiState.value != CalendarUiState.Loading) {
+            load()
+        }
+    }
+
     private fun load() {
-        _uiState.value = CalendarUiState.Loading
         viewModelScope.launch {
             _uiState.value = raceRepository.getRaces().fold(
                 onSuccess = { races ->

@@ -36,7 +36,11 @@ class CalendarViewModelTest {
         var races: Result<List<RaceSummary>>,
         var gate: CompletableDeferred<Unit>? = null,
     ) : RaceRepository {
+        var requestCount = 0
+            private set
+
         override suspend fun getRaces(): Result<List<RaceSummary>> {
+            requestCount++
             gate?.await()
             return races
         }
@@ -137,5 +141,82 @@ class CalendarViewModelTest {
         runCurrent()
 
         assertEquals(CalendarUiState.Loading, viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsNewStatusesAndNextRaceAfterRefresh() = runTest {
+        val repository = FakeRaceRepository(Result.success(listOf(brazil, lasVegas, qatar)))
+        val viewModel = CalendarViewModel(repository)
+        advanceUntilIdle()
+        val afterLasVegas = listOf(brazil, lasVegas.copy(status = RaceStatus.Completed), qatar)
+        repository.races = Result.success(afterLasVegas)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(CalendarUiState.Success(afterLasVegas, qatar.id), viewModel.uiState.value)
+    }
+
+    @Test
+    fun keepsLoadedRacesVisibleWhileRefreshing() = runTest {
+        val repository = FakeRaceRepository(Result.success(listOf(lasVegas, qatar)))
+        val viewModel = CalendarViewModel(repository)
+        advanceUntilIdle()
+        val afterLasVegas = listOf(lasVegas.copy(status = RaceStatus.Completed), qatar)
+        val gate = CompletableDeferred<Unit>()
+        repository.races = Result.success(afterLasVegas)
+        repository.gate = gate
+
+        viewModel.refresh()
+        assertEquals(CalendarUiState.Success(listOf(lasVegas, qatar), lasVegas.id), viewModel.uiState.value)
+        runCurrent()
+
+        assertEquals(CalendarUiState.Success(listOf(lasVegas, qatar), lasVegas.id), viewModel.uiState.value)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(CalendarUiState.Success(afterLasVegas, qatar.id), viewModel.uiState.value)
+    }
+
+    @Test
+    fun sendsOneRequestWhenRefreshedDuringFirstLoad() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeRaceRepository(Result.success(listOf(lasVegas)), gate)
+        val viewModel = CalendarViewModel(repository)
+
+        viewModel.refresh()
+        runCurrent()
+        viewModel.refresh()
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repository.requestCount)
+        assertEquals(CalendarUiState.Success(listOf(lasVegas), lasVegas.id), viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsErrorWhenRefreshFails() = runTest {
+        val repository = FakeRaceRepository(Result.success(listOf(lasVegas)))
+        val viewModel = CalendarViewModel(repository)
+        advanceUntilIdle()
+        repository.races = Result.failure(IOException())
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(CalendarUiState.Error, viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsRacesWhenRefreshSucceedsAfterError() = runTest {
+        val repository = FakeRaceRepository(Result.failure(IOException()))
+        val viewModel = CalendarViewModel(repository)
+        advanceUntilIdle()
+        repository.races = Result.success(listOf(brazil, lasVegas))
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(CalendarUiState.Success(listOf(brazil, lasVegas), lasVegas.id), viewModel.uiState.value)
     }
 }
