@@ -15,6 +15,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.auth.AuthProvider
 import hr.foi.pitwall.feature.races.CalendarRoute
+import hr.foi.pitwall.feature.races.PredictionRoute
 import hr.foi.pitwall.feature.races.RaceDetailRoute
 
 @Composable
@@ -41,11 +42,22 @@ fun PitWallApp(
 @Composable
 private fun RacesNavigation(modifier: Modifier = Modifier) {
     var selectedRaceId by rememberSaveable { mutableStateOf<Int?>(null) }
-    when (val raceId = selectedRaceId) {
-        null -> CalendarRoute(onRaceClick = { selectedRaceId = it }, modifier = modifier)
+    var isPredicting by rememberSaveable { mutableStateOf(false) }
+    val raceId = selectedRaceId
+    when {
+        raceId == null -> CalendarRoute(onRaceClick = { selectedRaceId = it }, modifier = modifier)
+        isPredicting -> {
+            BackHandler { isPredicting = false }
+            PredictionRoute(raceId = raceId, onBack = { isPredicting = false }, modifier = modifier)
+        }
         else -> {
             BackHandler { selectedRaceId = null }
-            RaceDetailRoute(raceId = raceId, onBack = { selectedRaceId = null }, modifier = modifier)
+            RaceDetailRoute(
+                raceId = raceId,
+                onBack = { selectedRaceId = null },
+                onPredictionClick = { isPredicting = true },
+                modifier = modifier,
+            )
         }
     }
 }
