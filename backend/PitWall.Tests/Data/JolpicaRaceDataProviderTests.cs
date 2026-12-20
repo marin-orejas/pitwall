@@ -10,7 +10,7 @@ namespace PitWall.Tests.Data;
 public class JolpicaRaceDataProviderTests
 {
     private const string RacesPath = "/ergast/f1/2026/races/";
-    private const string DriversPath = "/ergast/f1/2026/drivers/";
+    private const string DriversPath = "/ergast/f1/2026/driverstandings/";
 
     [Fact]
     public async Task ParsesNormalWeekendWithFiveSessions()
@@ -92,16 +92,45 @@ public class JolpicaRaceDataProviderTests
     }
 
     [Fact]
-    public async Task ParsesDriversIncludingDriverWithoutPermanentNumber()
+    public async Task ParsesEveryDriverFromStandings()
     {
-        using var handler = new StubJolpicaHandler().Respond(DriversPath, Fixture("jolpica-drivers-2026.json"));
+        using var handler = new StubJolpicaHandler().Respond(DriversPath, Fixture("jolpica-driverstandings-2026.json"));
         var provider = Provider(handler, 2026);
 
         var drivers = await provider.GetDriversAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(4, drivers.Count);
-        Assert.Equal(new SeasonDriver("albon", 23, "ALB", "Alexander", "Albon", "Thai"), drivers.Single(d => d.JolpicaId == "albon"));
-        Assert.Null(drivers.Single(d => d.JolpicaId == "colton_herta").PermanentNumber);
+        Assert.Equal(
+            [
+                new SeasonDriver("albon", 23, "ALB", "Alexander", "Albon", "Thai"),
+                new SeasonDriver("max_verstappen", 3, "VER", "Max", "Verstappen", "Dutch"),
+                new SeasonDriver("norris", 1, "NOR", "Lando", "Norris", "British"),
+                new SeasonDriver("rafael_camara", 51, "CAM", "Rafael", "Camara", "Brazilian"),
+            ],
+            drivers.OrderBy(d => d.JolpicaId, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ParsesDriverWithoutPermanentNumber()
+    {
+        const string driver = """{"driverId":"colton_herta","code":"HER","givenName":"Colton","familyName":"Herta","nationality":"American"}""";
+        using var handler = new StubJolpicaHandler().Respond(DriversPath, DriversResponse(driver));
+        var provider = Provider(handler, 2026);
+
+        var drivers = await provider.GetDriversAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([new SeasonDriver("colton_herta", null, "HER", "Colton", "Herta", "American")], drivers);
+    }
+
+    [Fact]
+    public async Task ReturnsNoDriversBeforeFirstRaceOfSeason()
+    {
+        const string response = """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"0","StandingsTable":{"season":"2027","round":null,"StandingsLists":[]}}}""";
+        using var handler = new StubJolpicaHandler().Respond("/ergast/f1/2027/driverstandings/", response);
+        var provider = Provider(handler, 2027);
+
+        var drivers = await provider.GetDriversAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(drivers);
     }
 
     [Fact]
@@ -120,7 +149,7 @@ public class JolpicaRaceDataProviderTests
     [Fact]
     public async Task RequestsDriversOfConfiguredSeasonWithLimit100()
     {
-        using var handler = new StubJolpicaHandler().Respond(DriversPath, Fixture("jolpica-drivers-2026.json"));
+        using var handler = new StubJolpicaHandler().Respond(DriversPath, Fixture("jolpica-driverstandings-2026.json"));
         var provider = Provider(handler, 2026);
 
         await provider.GetDriversAsync(TestContext.Current.CancellationToken);
@@ -188,7 +217,7 @@ public class JolpicaRaceDataProviderTests
     [InlineData("")]
     public async Task RejectsResponseWithMoreRecordsThanLimitOrWithoutTotal(string total)
     {
-        var response = """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"TOTAL","DriverTable":{"season":"2026","Drivers":[]}}}"""
+        var response = """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"TOTAL","StandingsTable":{"season":"2026","round":null,"StandingsLists":[]}}}"""
             .Replace("TOTAL", total, StringComparison.Ordinal);
         using var handler = new StubJolpicaHandler().Respond(DriversPath, response);
         var provider = Provider(handler, 2026);
@@ -266,6 +295,19 @@ public class JolpicaRaceDataProviderTests
         await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetDriversAsync(TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData("""{"MRData":{"total":"1"}}""")]
+    [InlineData("""{"MRData":{"total":"1","StandingsTable":{"season":"2026","round":"23"}}}""")]
+    [InlineData("""{"MRData":{"total":"1","StandingsTable":{"season":"2026","round":"23","StandingsLists":[{"season":"2026","round":"23"}]}}}""")]
+    [InlineData("""{"MRData":{"total":"1","StandingsTable":{"season":"2026","round":"23","StandingsLists":[{"season":"2026","round":"23","DriverStandings":[{"position":"1"}]}]}}}""")]
+    public async Task RejectsStandingsWithMissingPart(string response)
+    {
+        using var handler = new StubJolpicaHandler().Respond(DriversPath, response);
+        var provider = Provider(handler, 2026);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => provider.GetDriversAsync(TestContext.Current.CancellationToken));
+    }
+
     private static JolpicaRaceDataProvider Provider(StubJolpicaHandler handler, int? season) =>
         new(
             new HttpClient(handler, disposeHandler: false) { BaseAddress = JolpicaRaceDataProvider.BaseAddress },
@@ -278,7 +320,7 @@ public class JolpicaRaceDataProviderTests
         """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"1","RaceTable":{"season":"2026","Races":[""" + race + "]}}}";
 
     private static string DriversResponse(string driver) =>
-        """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"1","DriverTable":{"season":"2026","Drivers":[""" + driver + "]}}}";
+        """{"MRData":{"series":"f1","limit":"100","offset":"0","total":"1","StandingsTable":{"season":"2026","round":"23","StandingsLists":[{"season":"2026","round":"23","DriverStandings":[{"position":"1","points":"0","Driver":""" + driver + "}]}]}}}";
 
     private static DateTimeOffset Utc(int year, int month, int day, int hour, int minute) =>
         new(year, month, day, hour, minute, 0, TimeSpan.Zero);

@@ -44,6 +44,9 @@ namespace PitWall.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("JolpicaId")
                         .IsRequired()
                         .HasMaxLength(64)

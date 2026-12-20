@@ -24,9 +24,12 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
     public async Task<IReadOnlyList<SeasonDriver>> GetDriversAsync(CancellationToken cancellationToken)
     {
-        var data = await GetAsync("drivers", cancellationToken);
-        var drivers = data.DriverTable?.Drivers ?? throw Invalid("DriverTable.Drivers");
-        return drivers.Select(driver => ToSeasonDriver(driver ?? throw Invalid("Drivers"))).ToList();
+        var data = await GetAsync("driverstandings", cancellationToken);
+        var lists = data.StandingsTable?.StandingsLists ?? throw Invalid("StandingsTable.StandingsLists");
+        return lists
+            .SelectMany(list => list?.DriverStandings ?? throw Invalid("DriverStandings"))
+            .Select(standing => ToSeasonDriver(standing?.Driver ?? throw Invalid("DriverStandings.Driver")))
+            .ToList();
     }
 
     private async Task<MRDataDto> GetAsync(string resource, CancellationToken cancellationToken)
@@ -110,7 +113,7 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
     private sealed record ResponseDto(MRDataDto? MRData);
 
-    private sealed record MRDataDto(string? Total, RaceTableDto? RaceTable, DriverTableDto? DriverTable);
+    private sealed record MRDataDto(string? Total, RaceTableDto? RaceTable, StandingsTableDto? StandingsTable);
 
     private sealed record RaceTableDto(List<RaceDto?>? Races);
 
@@ -134,7 +137,11 @@ public class JolpicaRaceDataProvider(HttpClient httpClient, IOptions<JolpicaOpti
 
     private sealed record SessionDto(string? Date, string? Time);
 
-    private sealed record DriverTableDto(List<DriverDto?>? Drivers);
+    private sealed record StandingsTableDto(List<StandingsListDto?>? StandingsLists);
+
+    private sealed record StandingsListDto(List<DriverStandingDto?>? DriverStandings);
+
+    private sealed record DriverStandingDto(DriverDto? Driver);
 
     private sealed record DriverDto(
         string? DriverId,
