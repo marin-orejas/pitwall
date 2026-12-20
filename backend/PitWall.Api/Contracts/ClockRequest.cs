@@ -1,3 +1,3 @@
 namespace PitWall.Api.Contracts;
 
-public record ClockRequest(DateTimeOffset? UtcNow, int? AdvanceMinutes);
+public record ClockRequest(DateTimeOffset? UtcNow = null, int? AdvanceMinutes = null);
