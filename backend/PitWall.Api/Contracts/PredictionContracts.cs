@@ -1,8 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using PitWall.Business.Predictions;
 
 namespace PitWall.Api.Contracts;
 
-public record DriverResponse(int Id, string GivenName, string FamilyName);
+public record DriverResponse(int Id, string GivenName, string FamilyName)
+{
+    public static DriverResponse From(DriverSummary driver) => new(driver.Id, driver.GivenName, driver.FamilyName);
+}
 
 public record PredictionRequest(
     [Required] int? PoleDriverId,
