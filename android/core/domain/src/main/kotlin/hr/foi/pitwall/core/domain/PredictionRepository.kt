@@ -7,3 +7,5 @@ interface PredictionRepository {
 
     suspend fun savePrediction(raceId: Int, prediction: Prediction): Result<Unit>
 }
+
+class PredictionLockedException : Exception()

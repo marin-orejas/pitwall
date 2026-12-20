@@ -62,6 +62,22 @@ public class RacesEndpointTests
     }
 
     [Fact]
+    public async Task DetailReturnsMainQualifyingStartAsPredictionLockTime()
+    {
+        using var factory = new PitWallApiFactory();
+        var china = NewRace("shanghai", 2,
+            (SessionType.SprintQualifying, Utc(2026, 3, 13, 7, 30)),
+            (SessionType.Qualifying, Utc(2026, 3, 14, 7, 0)),
+            (SessionType.Race, Utc(2026, 3, 15, 7, 0)));
+        await SeedAsync(factory, china);
+        using var client = AuthenticatedClient(factory);
+
+        var body = await client.GetFromJsonAsync<JsonElement>(RaceUri(china.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal("2026-03-14T07:00:00+00:00", body.GetProperty("predictionLocksAt").GetString());
+    }
+
+    [Fact]
     public async Task DetailReturns404ProblemForUnknownRace()
     {
         using var factory = new PitWallApiFactory();

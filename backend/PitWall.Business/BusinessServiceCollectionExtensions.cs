@@ -12,6 +12,7 @@ public static class BusinessServiceCollectionExtensions
             .AddScoped<UserService>()
             .AddScoped<CalendarSyncService>()
             .AddScoped<RaceService>()
+            .AddScoped<LockPolicy>()
             .AddScoped<PredictionService>()
             .AddHostedService<RaceSyncJob>();
 }

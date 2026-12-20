@@ -2,15 +2,27 @@ package hr.foi.pitwall.feature.races
 
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
+import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
+import hr.foi.pitwall.core.domain.RaceRepository
+import hr.foi.pitwall.core.domain.RaceSummary
+import hr.foi.pitwall.core.domain.RaceWeekend
+import hr.foi.pitwall.core.domain.ServerClock
 import java.io.IOException
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -37,7 +49,7 @@ class PredictionViewModelTest {
         private val stored = predictions.toMutableMap()
         val sent = mutableListOf<Pair<Int, Prediction>>()
         var predictionFailure: IOException? = null
-        var saveFailure: IOException? = null
+        var saveFailure: Exception? = null
         var saveGate: CompletableDeferred<Unit>? = null
 
         override suspend fun getDrivers(): Result<List<Driver>> = drivers
@@ -54,8 +66,34 @@ class PredictionViewModelTest {
         }
     }
 
+    private class FakeRaceRepository(var weekend: RaceWeekend?) : RaceRepository {
+        override suspend fun getRaces(): Result<List<RaceSummary>> = Result.failure(IOException())
+
+        override suspend fun getRace(id: Int): Result<RaceWeekend> =
+            weekend?.takeIf { it.id == id }?.let { Result.success(it) } ?: Result.failure(IOException())
+    }
+
+    private class FakeServerClock(
+        private val scheduler: TestCoroutineScheduler,
+        var serverStart: Instant,
+    ) : ServerClock {
+        private var syncedStart: Instant? = null
+        var syncFailure: IOException? = null
+        var deviceAsleepFor = Duration.ZERO
+
+        override suspend fun sync(): Result<Unit> {
+            syncFailure?.let { return Result.failure(it) }
+            syncedStart = serverStart
+            return Result.success(Unit)
+        }
+
+        override fun now(): Instant = checkNotNull(syncedStart) { "The server clock is not synced" }
+            .plusMillis(scheduler.currentTime + deviceAsleepFor.inWholeMilliseconds)
+    }
+
     private val raceId = 42
     private val otherRaceId = 43
+    private val lasVegasLocksAt = Instant.parse("2026-11-21T04:00:00Z")
 
     private val norris = Driver(1, "Lando", "Norris")
     private val verstappen = Driver(2, "Max", "Verstappen")
@@ -85,11 +123,53 @@ class PredictionViewModelTest {
     private fun repositoryWithPrediction() =
         FakePredictionRepository(Result.success(drivers), mapOf(raceId to prediction))
 
+    private val changedPicks = picks + (PredictionField.Pole to hamilton.id)
+
+    private fun weekend(predictionLocksAt: Instant?) = RaceWeekend(
+        id = raceId,
+        round = 22,
+        name = "Las Vegas Grand Prix",
+        circuitName = "Las Vegas Strip Street Circuit",
+        locality = "Las Vegas",
+        country = "United States",
+        predictionLocksAt = predictionLocksAt,
+        sessions = emptyList(),
+    )
+
+    private fun TestScope.serverClock(untilLock: Duration = 10.seconds) =
+        FakeServerClock(testScheduler, lasVegasLocksAt.minusMillis(untilLock.inWholeMilliseconds))
+
+    private fun TestScope.viewModelWithoutLock(repository: PredictionRepository) =
+        PredictionViewModel(raceId, repository, FakeRaceRepository(weekend(null)), serverClock())
+
     private fun TestScope.loadedViewModel(repository: PredictionRepository): PredictionViewModel {
-        val viewModel = PredictionViewModel(raceId, repository)
+        val viewModel = viewModelWithoutLock(repository)
         advanceUntilIdle()
         return viewModel
     }
+
+    private fun TestScope.lasVegasViewModel(
+        repository: PredictionRepository,
+        races: RaceRepository = FakeRaceRepository(weekend(lasVegasLocksAt)),
+        clock: ServerClock = serverClock(),
+    ): PredictionViewModel {
+        val viewModel = PredictionViewModel(raceId, repository, races, clock)
+        runCurrent()
+        return viewModel
+    }
+
+    private fun TestScope.passTime(duration: Duration) {
+        advanceTimeBy(duration)
+        runCurrent()
+    }
+
+    private fun lockedWith(picks: Map<PredictionField, Int>) = PredictionUiState.Success(
+        drivers,
+        picks,
+        SaveStatus.NotSaved,
+        timeUntilLock = null,
+        isLocked = true,
+    )
 
     private fun PredictionViewModel.pickAll(picks: Map<PredictionField, Int>) =
         picks.forEach { (field, driverId) -> pick(field, driverId) }
@@ -99,7 +179,7 @@ class PredictionViewModelTest {
 
     @Test
     fun showsLoadingUntilDriversAndPredictionAreLoaded() = runTest {
-        val viewModel = PredictionViewModel(raceId, emptyRepository())
+        val viewModel = viewModelWithoutLock(emptyRepository())
         val initial = viewModel.uiState.value
         advanceUntilIdle()
 
@@ -218,7 +298,7 @@ class PredictionViewModelTest {
 
     @Test
     fun ignoresPickWhileLoading() = runTest {
-        val viewModel = PredictionViewModel(raceId, emptyRepository())
+        val viewModel = viewModelWithoutLock(emptyRepository())
 
         viewModel.pick(PredictionField.Pole, norris.id)
         val afterPick = viewModel.uiState.value
@@ -502,5 +582,261 @@ class PredictionViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, repository.sent.size)
+    }
+
+    @Test
+    fun showsTheTimeUntilTheLock() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, timeUntilLock = 10.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun countsDownEverySecond() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+
+        passTime(1.seconds)
+
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, timeUntilLock = 9.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun countsDownByTheServerClockAndNotByElapsedTicks() = runTest {
+        val clock = serverClock()
+        val viewModel = lasVegasViewModel(repositoryWithPrediction(), clock = clock)
+
+        clock.deviceAsleepFor = 5.seconds
+        passTime(1.seconds)
+
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, timeUntilLock = 4.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun showsErrorWhenTheRaceCannotBeLoaded() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction(), races = FakeRaceRepository(null))
+
+        assertEquals(PredictionUiState.Error, viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsErrorWhenTheServerClockCannotBeSynced() = runTest {
+        val clock = serverClock()
+        clock.syncFailure = IOException()
+
+        val viewModel = lasVegasViewModel(repositoryWithPrediction(), clock = clock)
+
+        assertEquals(PredictionUiState.Error, viewModel.uiState.value)
+    }
+
+    @Test
+    fun syncsTheServerClockAgainOnRetry() = runTest {
+        val races = FakeRaceRepository(null)
+        val clock = serverClock(untilLock = 10.seconds)
+        val viewModel = lasVegasViewModel(repositoryWithPrediction(), races, clock)
+        races.weekend = weekend(lasVegasLocksAt)
+        clock.serverStart = lasVegasLocksAt.minusSeconds(5)
+
+        viewModel.retry()
+        runCurrent()
+
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, timeUntilLock = 5.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun isLockedWhenOpenedExactlyAtTheLockTime() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            clock = serverClock(untilLock = Duration.ZERO),
+        )
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun locksOnTimeWhenLessThanASecondIsLeft() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            clock = serverClock(untilLock = 300.milliseconds),
+        )
+
+        passTime(300.milliseconds)
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun dropsUnsavedPicksWhenTheCountdownReachesTheLock() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+        viewModel.pick(PredictionField.Pole, hamilton.id)
+
+        passTime(10.seconds)
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun locksWithoutPicksWhenNothingWasSaved() = runTest {
+        val viewModel = lasVegasViewModel(emptyRepository())
+        viewModel.pickAll(picks)
+
+        passTime(10.seconds)
+
+        assertEquals(lockedWith(emptyMap()), viewModel.uiState.value)
+    }
+
+    @Test
+    fun locksWithThePredictionSavedAfterLoading() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+        viewModel.pickAll(changedPicks)
+        viewModel.save()
+        runCurrent()
+
+        passTime(10.seconds)
+
+        assertEquals(lockedWith(changedPicks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun doesNotAllowSavingWhenLocked() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+
+        passTime(10.seconds)
+
+        assertEquals(false, viewModel.canSave())
+    }
+
+    @Test
+    fun ignoresPickWhenLocked() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+        passTime(10.seconds)
+
+        viewModel.pick(PredictionField.Pole, hamilton.id)
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun sendsNothingWhenLocked() = runTest {
+        val repository = repositoryWithPrediction()
+        val viewModel = lasVegasViewModel(repository)
+        passTime(10.seconds)
+
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(emptyList<Pair<Int, Prediction>>(), repository.sent)
+    }
+
+    @Test
+    fun locksWhenTheBackendRejectsTheSaveBeforeTheCountdownEnds() = runTest {
+        val repository = repositoryWithPrediction()
+        repository.saveFailure = PredictionLockedException()
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.pickAll(changedPicks)
+
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun staysLockedOnLaterTicksAfterTheBackendRejectsTheSave() = runTest {
+        val repository = repositoryWithPrediction()
+        repository.saveFailure = PredictionLockedException()
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.save()
+        runCurrent()
+
+        passTime(2.seconds)
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun keepsPicksAndSaveStatusWhenTheCountdownTicks() = runTest {
+        val repository = repositoryWithPrediction()
+        repository.saveFailure = IOException()
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.pickAll(changedPicks)
+        viewModel.save()
+        runCurrent()
+
+        passTime(1.seconds)
+
+        assertEquals(
+            PredictionUiState.Success(drivers, changedPicks, SaveStatus.Failed, timeUntilLock = 9.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun keepsCountingDownDuringAndAfterASave() = runTest {
+        val repository = repositoryWithPrediction()
+        val gate = CompletableDeferred<Unit>()
+        repository.saveGate = gate
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.save()
+
+        passTime(2.seconds)
+        val whileSaving = viewModel.uiState.value
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, SaveStatus.Saving, timeUntilLock = 8.seconds),
+            whileSaving,
+        )
+        assertEquals(
+            PredictionUiState.Success(drivers, picks, SaveStatus.Saved, timeUntilLock = 8.seconds),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun showsTheSentPicksWhenASaveIsAcceptedAfterTheCountdownEnds() = runTest {
+        val repository = repositoryWithPrediction()
+        val gate = CompletableDeferred<Unit>()
+        repository.saveGate = gate
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.pickAll(changedPicks)
+        viewModel.save()
+
+        passTime(10.seconds)
+        val atTheLock = viewModel.uiState.value
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(lockedWith(picks), atTheLock)
+        assertEquals(lockedWith(changedPicks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun keepsThePreviousPredictionWhenASaveFailsAfterTheCountdownEnds() = runTest {
+        val repository = repositoryWithPrediction()
+        val gate = CompletableDeferred<Unit>()
+        repository.saveGate = gate
+        repository.saveFailure = IOException()
+        val viewModel = lasVegasViewModel(repository)
+        viewModel.pickAll(changedPicks)
+        viewModel.save()
+
+        passTime(10.seconds)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(lockedWith(picks), viewModel.uiState.value)
     }
 }

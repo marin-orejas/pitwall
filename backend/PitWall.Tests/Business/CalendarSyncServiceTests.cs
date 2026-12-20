@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using PitWall.Business.Predictions;
 using PitWall.Business.Races;
 using PitWall.Data;
 using PitWall.Data.Entities;
@@ -47,6 +49,7 @@ public sealed class CalendarSyncServiceTests : IDisposable
 
     private readonly SqliteConnection connection = new("DataSource=:memory:");
     private readonly FakeRaceDataProvider provider = new();
+    private readonly FakeTimeProvider clock = new(Utc(2026, 3, 1, 12, 0));
 
     public CalendarSyncServiceTests()
     {
@@ -146,6 +149,19 @@ public sealed class CalendarSyncServiceTests : IDisposable
         Assert.Equal(Utc(2026, 3, 7, 5, 0), race.Sessions.Single(s => s.Type == SessionType.Qualifying).StartsAt);
         await using var db = NewContext();
         Assert.Equal(4, await db.Sessions.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task PredictionStaysLockedWhenStartedQualifyingIsMissingFromSource()
+    {
+        provider.Races = [LasVegas];
+        await SyncAsync();
+        clock.SetUtcNow(Utc(2026, 11, 21, 5, 0));
+        provider.Races = [WithoutSession(LasVegas, SessionType.Qualifying)];
+
+        await SyncAsync();
+
+        Assert.True(new LockPolicy(clock).IsLocked(Assert.Single(await ReadRacesAsync())));
     }
 
     [Fact]
@@ -329,7 +345,8 @@ public sealed class CalendarSyncServiceTests : IDisposable
     private async Task SyncAsync()
     {
         await using var db = NewContext();
-        var service = new CalendarSyncService(provider, new CalendarRepository(db), NullLogger<CalendarSyncService>.Instance);
+        var service = new CalendarSyncService(
+            provider, new CalendarRepository(db, clock), NullLogger<CalendarSyncService>.Instance);
         await service.SyncAsync(TestContext.Current.CancellationToken);
     }
 

@@ -34,9 +34,10 @@ class NetworkRaceRepository @Inject constructor(
             circuitName = race.circuitName,
             locality = race.locality,
             country = race.country,
+            predictionLocksAt = race.predictionLocksAt?.let(::parseInstant),
             sessions = race.sessions.map { RaceSession(it.type, parseInstant(it.startsAt)) },
         )
     }
-
-    private fun parseInstant(value: String): Instant = OffsetDateTime.parse(value).toInstant()
 }
+
+internal fun parseInstant(value: String): Instant = OffsetDateTime.parse(value).toInstant()

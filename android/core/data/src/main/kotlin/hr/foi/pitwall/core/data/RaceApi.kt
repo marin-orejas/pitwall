@@ -33,6 +33,7 @@ data class RaceDetailResponse(
     val circuitName: String,
     val locality: String,
     val country: String,
+    val predictionLocksAt: String? = null,
     val sessions: List<SessionResponse>,
 )
 

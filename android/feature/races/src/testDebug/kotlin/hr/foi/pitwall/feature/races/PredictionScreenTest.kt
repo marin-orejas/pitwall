@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.Driver
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -107,6 +111,36 @@ class PredictionScreenTest {
         setScreen(PredictionUiState.Success(drivers, allPicks, SaveStatus.Failed))
 
         text(R.string.races_prediction_save_failed).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsTheCountdownToTheLock() {
+        setScreen(PredictionUiState.Success(drivers, timeUntilLock = 3.hours + 5.minutes + 9.seconds))
+
+        composeRule.onNodeWithText("Zaključava se za 03:05:09").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsDaysInALongCountdown() {
+        setScreen(PredictionUiState.Success(drivers, timeUntilLock = 2.days + 3.hours + 5.minutes + 9.seconds))
+
+        composeRule.onNodeWithText("Zaključava se za 2 d 03:05:09").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsALockedPredictionAsReadOnly() {
+        setScreen(PredictionUiState.Success(drivers, allPicks, isLocked = true))
+
+        text(R.string.races_prediction_locked).assertIsDisplayed()
+        text(R.string.races_prediction_pole).assertTextContains("Lando Norris").assertIsNotEnabled()
+        text(R.string.races_prediction_save).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsThatNothingWasSavedBeforeTheLock() {
+        setScreen(PredictionUiState.Success(drivers, isLocked = true))
+
+        text(R.string.races_prediction_locked_empty).assertIsDisplayed()
     }
 
     @Test

@@ -27,6 +27,7 @@ public record RaceWeekend(
     string Locality,
     string Country,
     RaceStatus Status,
+    DateTimeOffset? PredictionLocksAt,
     IReadOnlyList<RaceSession> Sessions);
 
 public record RaceSession(SessionType Type, DateTimeOffset StartsAt);

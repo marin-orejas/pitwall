@@ -2,6 +2,7 @@ package hr.foi.pitwall.core.data
 
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
+import hr.foi.pitwall.core.domain.PredictionLockedException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -117,5 +118,14 @@ class NetworkPredictionRepositoryTest {
         val result = repository().savePrediction(21, prediction)
 
         assertTrue(result.exceptionOrNull() is HttpException)
+    }
+
+    @Test
+    fun failsAsLockedOnConflict() = runTest {
+        enqueue(409, """{"status":409}""")
+
+        val result = repository().savePrediction(21, prediction)
+
+        assertTrue(result.exceptionOrNull() is PredictionLockedException)
     }
 }

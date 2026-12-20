@@ -3,7 +3,7 @@ using PitWall.Data.Entities;
 
 namespace PitWall.Data.Races;
 
-public class CalendarRepository(PitWallDbContext db)
+public class CalendarRepository(PitWallDbContext db, TimeProvider timeProvider)
 {
     public async Task SaveAsync(
         IReadOnlyList<ScheduledRace> races,
@@ -60,9 +60,10 @@ public class CalendarRepository(PitWallDbContext db)
         }
     }
 
-    private static void SaveSessions(Race race, IReadOnlyList<ScheduledSession> sessions)
+    private void SaveSessions(Race race, IReadOnlyList<ScheduledSession> sessions)
     {
-        race.Sessions.RemoveAll(session => sessions.All(s => s.Type != session.Type));
+        var now = timeProvider.GetUtcNow();
+        race.Sessions.RemoveAll(session => session.StartsAt > now && sessions.All(s => s.Type != session.Type));
         foreach (var scheduled in sessions)
         {
             var session = race.Sessions.Find(s => s.Type == scheduled.Type);

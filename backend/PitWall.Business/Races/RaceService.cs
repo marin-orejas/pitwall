@@ -1,3 +1,4 @@
+using PitWall.Business.Predictions;
 using PitWall.Data.Entities;
 using PitWall.Data.Races;
 
@@ -11,7 +12,7 @@ public class RaceService(RaceRepository races, TimeProvider timeProvider)
         return season
             .Select(race =>
             {
-                var raceStartsAt = RaceStart(race);
+                var raceStartsAt = race.StartOf(SessionType.Race);
                 return new RaceSummary(
                     race.Id, race.Season, race.Round, race.Name, race.Locality, race.Country,
                     raceStartsAt, StatusAt(raceStartsAt));
@@ -33,11 +34,8 @@ public class RaceService(RaceRepository races, TimeProvider timeProvider)
             .ToList();
         return new RaceWeekend(
             race.Id, race.Season, race.Round, race.Name, race.CircuitName, race.Locality, race.Country,
-            StatusAt(RaceStart(race)), sessions);
+            StatusAt(race.StartOf(SessionType.Race)), LockPolicy.LocksAt(race), sessions);
     }
-
-    private static DateTimeOffset? RaceStart(Race race) =>
-        race.Sessions.SingleOrDefault(s => s.Type == SessionType.Race)?.StartsAt.ToUniversalTime();
 
     private RaceStatus StatusAt(DateTimeOffset? raceStartsAt) =>
         raceStartsAt <= timeProvider.GetUtcNow() ? RaceStatus.Completed : RaceStatus.Upcoming;

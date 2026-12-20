@@ -148,6 +148,7 @@ private fun RaceDetailScreenPreview() {
                     circuitName = "Shanghai International Circuit",
                     locality = "Shanghai",
                     country = "China",
+                    predictionLocksAt = Instant.parse("2026-03-14T07:00:00Z"),
                     sessions = listOf(
                         RaceSession(SessionType.SprintQualifying, Instant.parse("2026-03-13T07:30:00Z")),
                         RaceSession(SessionType.Sprint, Instant.parse("2026-03-14T03:00:00Z")),
