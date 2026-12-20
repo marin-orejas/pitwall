@@ -8,15 +8,22 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
     : BackgroundService
 {
     public static readonly TimeSpan SyncInterval = TimeSpan.FromDays(1);
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(SyncInterval, timeProvider);
+        using var timer = new PeriodicTimer(CheckInterval, timeProvider);
+        DateTimeOffset? lastSyncAt = null;
         do
         {
-            await SyncAsync(stoppingToken);
+            var now = timeProvider.GetUtcNow();
+            if (lastSyncAt is null || (now - lastSyncAt.Value).Duration() >= SyncInterval)
+            {
+                lastSyncAt = now;
+                await SyncAsync(stoppingToken);
+            }
         }
-        while (await WaitForNextSyncAsync(timer, stoppingToken));
+        while (await WaitForNextCheckAsync(timer, stoppingToken));
     }
 
     private async Task SyncAsync(CancellationToken stoppingToken)
@@ -32,7 +39,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
         }
     }
 
-    private static async Task<bool> WaitForNextSyncAsync(PeriodicTimer timer, CancellationToken stoppingToken)
+    private static async Task<bool> WaitForNextCheckAsync(PeriodicTimer timer, CancellationToken stoppingToken)
     {
         try
         {

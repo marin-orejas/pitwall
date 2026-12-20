@@ -108,6 +108,25 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(-30)]
+    public async Task SyncsAtTheNextCheckWhenTheTimeIsMovedByADayOrMore(int days)
+    {
+        provider.Races = [LasVegas];
+        provider.Drivers = [Norris];
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await saves.Count.WaitForAsync(1);
+        await clock.Timers.WaitForAsync(1);
+
+        clock.AdjustTime(clock.GetUtcNow().AddDays(days));
+        clock.Advance(RaceSyncJob.CheckInterval);
+        await saves.Count.WaitForAsync(2);
+        await StopJobAsync();
+
+        Assert.Equal(2, provider.RacesCalls.Count);
+    }
+
+    [Theory]
     [InlineData("429")]
     [InlineData("500")]
     [InlineData("timeout")]
