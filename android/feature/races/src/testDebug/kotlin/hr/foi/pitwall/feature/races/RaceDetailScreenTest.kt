@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.RaceSession
 import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.SessionType
+import hr.foi.pitwall.core.ui.R as UiR
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertTrue
@@ -118,8 +119,8 @@ class RaceDetailScreenTest {
         var retried = false
         setScreen(RaceDetailUiState.Error, onRetry = { retried = true })
 
-        composeRule.onNodeWithText(context.getString(R.string.races_load_failed)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.races_retry)).performClick()
+        composeRule.onNodeWithText(context.getString(UiR.string.ui_load_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(UiR.string.ui_retry)).performClick()
 
         assertTrue(retried)
     }

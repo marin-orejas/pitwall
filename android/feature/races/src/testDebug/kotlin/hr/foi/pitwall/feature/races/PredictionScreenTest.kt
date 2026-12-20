@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.Driver
+import hr.foi.pitwall.core.ui.R as UiR
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -155,8 +156,8 @@ class PredictionScreenTest {
         var retried = false
         setScreen(PredictionUiState.Error, onRetry = { retried = true })
 
-        text(R.string.races_load_failed).assertIsDisplayed()
-        text(R.string.races_retry).performClick()
+        text(UiR.string.ui_load_failed).assertIsDisplayed()
+        text(UiR.string.ui_retry).performClick()
 
         assertTrue(retried)
     }

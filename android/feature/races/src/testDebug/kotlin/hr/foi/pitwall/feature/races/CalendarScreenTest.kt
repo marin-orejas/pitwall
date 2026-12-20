@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
+import hr.foi.pitwall.core.ui.R as UiR
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -103,8 +104,8 @@ class CalendarScreenTest {
         var retried = false
         setScreen(CalendarUiState.Error, onRetry = { retried = true })
 
-        composeRule.onNodeWithText(context.getString(R.string.races_load_failed)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.races_retry)).performClick()
+        composeRule.onNodeWithText(context.getString(UiR.string.ui_load_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(UiR.string.ui_retry)).performClick()
 
         assertTrue(retried)
     }
