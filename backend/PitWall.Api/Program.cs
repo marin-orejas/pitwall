@@ -10,6 +10,7 @@ var isDemo = builder.Environment.IsEnvironment("Demo");
 
 if (isDemo)
 {
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
     builder.Services.AddSingleton<SimulatedTimeProvider>();
     builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<SimulatedTimeProvider>());
 }
