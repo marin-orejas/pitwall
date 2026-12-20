@@ -39,5 +39,24 @@ public class LeaguesController(LeagueService leagueService, UserService userServ
         return StatusCode(StatusCodes.Status201Created, ToResponse(league));
     }
 
+    [HttpPost("join")]
+    [EnableRateLimiting(WriteRateLimit.JoinPolicyName)]
+    public async Task<ActionResult<LeagueResponse>> Join(JoinLeagueRequest request, CancellationToken cancellationToken)
+    {
+        var user = await userService.GetOrCreateAsync(User, cancellationToken);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await leagueService.JoinAsync(user.Id, request.InviteCode ?? string.Empty, cancellationToken);
+        return result switch
+        {
+            { Status: JoinLeagueStatus.AlreadyMember } => Conflict(),
+            { League: { } league } => ToResponse(league),
+            _ => NotFound(),
+        };
+    }
+
     private static LeagueResponse ToResponse(LeagueSummary league) => new(league.Id, league.Name, league.InviteCode);
 }

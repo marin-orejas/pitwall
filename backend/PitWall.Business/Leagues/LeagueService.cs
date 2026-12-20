@@ -33,5 +33,22 @@ public class LeagueService(LeagueRepository leagues)
         return ToSummary(league);
     }
 
+    public async Task<JoinLeagueResult> JoinAsync(int userId, string inviteCode, CancellationToken cancellationToken)
+    {
+        var league = await leagues.FindByInviteCodeAsync(inviteCode.Trim().ToUpperInvariant(), cancellationToken);
+        if (league is null)
+        {
+            return new JoinLeagueResult(JoinLeagueStatus.LeagueNotFound);
+        }
+
+        if (await leagues.IsMemberAsync(league.Id, userId, cancellationToken))
+        {
+            return new JoinLeagueResult(JoinLeagueStatus.AlreadyMember);
+        }
+
+        await leagues.AddMemberAsync(new Membership { LeagueId = league.Id, UserId = userId }, cancellationToken);
+        return new JoinLeagueResult(JoinLeagueStatus.Joined, ToSummary(league));
+    }
+
     private static LeagueSummary ToSummary(League league) => new(league.Id, league.Name, league.InviteCode);
 }

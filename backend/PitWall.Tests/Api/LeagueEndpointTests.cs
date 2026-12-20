@@ -121,6 +121,115 @@ public sealed class LeagueEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.TooManyRequests, overLimit.StatusCode);
     }
 
+    [Fact]
+    public async Task JoiningAddsTheLeagueToTheListOfTheUser()
+    {
+        using var ana = ClientFor("ana");
+        using var ivo = ClientFor("ivo");
+        var inviteCode = await CreateAndGetCodeAsync(ana, "Nedjeljna liga");
+
+        var response = await JoinAsync(ivo, inviteCode);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var league = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Nedjeljna liga", league.GetProperty("name").GetString());
+        Assert.Equal(["Nedjeljna liga"], await GetNamesAsync(ivo));
+        Assert.Equal(["Nedjeljna liga"], await GetNamesAsync(ana));
+    }
+
+    [Fact]
+    public async Task JoiningIgnoresTheCaseOfTheInviteCode()
+    {
+        using var ana = ClientFor("ana");
+        using var ivo = ClientFor("ivo");
+        var inviteCode = await CreateAndGetCodeAsync(ana, "Nedjeljna liga");
+
+        var response = await JoinAsync(ivo, inviteCode.ToLowerInvariant());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("AAAAAAAA")]
+    [InlineData("ABC")]
+    public async Task JoiningReturns404ForAnUnknownInviteCode(string inviteCode)
+    {
+        using var client = ClientFor("ivo");
+
+        var response = await JoinAsync(client, inviteCode);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.False(await factory.QueryAsync(db => db.Memberships.AnyAsync(TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
+    public async Task JoiningAgainReturns409WithoutASecondMembership()
+    {
+        using var ana = ClientFor("ana");
+        using var ivo = ClientFor("ivo");
+        var inviteCode = await CreateAndGetCodeAsync(ana, "Nedjeljna liga");
+        await JoinAsync(ivo, inviteCode);
+
+        var memberAgain = await JoinAsync(ivo, inviteCode);
+        var creatorAgain = await JoinAsync(ana, inviteCode);
+
+        Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (memberAgain.StatusCode, creatorAgain.StatusCode));
+        Assert.Equal(2, await factory.QueryAsync(db => db.Memberships.CountAsync(TestContext.Current.CancellationToken)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ABCD23456")]
+    [InlineData("ABCD\u0000234")]
+    public async Task JoiningRejectsAnInvalidInviteCode(string? inviteCode)
+    {
+        using var client = ClientFor("ivo");
+
+        var response = await JoinAsync(client, inviteCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal(["InviteCode"], body.GetProperty("errors").EnumerateObject().Select(e => e.Name));
+    }
+
+    [Fact]
+    public async Task JoiningReturns401WithoutToken()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await JoinAsync(client, "ABCD2345");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task LimitsJoinAttemptsPerUser()
+    {
+        using var ana = ClientFor("ana");
+        using var ivo = ClientFor("ivo");
+        for (var i = 0; i < WriteRateLimit.JoinsPerMinute; i++)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await JoinAsync(ivo, "AAAAAAAA")).StatusCode);
+        }
+
+        var overLimit = await JoinAsync(ivo, "AAAAAAAA");
+        var otherUser = await JoinAsync(ana, "AAAAAAAA");
+
+        Assert.Equal((HttpStatusCode.TooManyRequests, HttpStatusCode.NotFound), (overLimit.StatusCode, otherUser.StatusCode));
+    }
+
+    private static Task<HttpResponseMessage> JoinAsync(HttpClient client, string? inviteCode) =>
+        client.PostAsJsonAsync(
+            new Uri("/api/leagues/join", UriKind.Relative), new { inviteCode }, TestContext.Current.CancellationToken);
+
+    private static async Task<string> CreateAndGetCodeAsync(HttpClient client, string name)
+    {
+        var response = await CreateAsync(client, name);
+        var league = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        return league.GetProperty("inviteCode").GetString()!;
+    }
+
     private HttpClient ClientFor(string uid) => factory.CreateClient().Authenticate(TestAuthentication.CreateToken(uid));
 
     private static Task<HttpResponseMessage> CreateAsync(HttpClient client, string? name) =>

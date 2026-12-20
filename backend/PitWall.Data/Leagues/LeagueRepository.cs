@@ -18,9 +18,21 @@ public class LeagueRepository(PitWallDbContext db)
     public Task<bool> InviteCodeExistsAsync(string inviteCode, CancellationToken cancellationToken) =>
         db.Leagues.AnyAsync(l => l.InviteCode == inviteCode, cancellationToken);
 
+    public Task<League?> FindByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken) =>
+        db.Leagues.AsNoTracking().SingleOrDefaultAsync(l => l.InviteCode == inviteCode, cancellationToken);
+
+    public Task<bool> IsMemberAsync(int leagueId, int userId, CancellationToken cancellationToken) =>
+        db.Memberships.AnyAsync(m => m.LeagueId == leagueId && m.UserId == userId, cancellationToken);
+
     public async Task AddAsync(League league, CancellationToken cancellationToken)
     {
         db.Leagues.Add(league);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddMemberAsync(Membership membership, CancellationToken cancellationToken)
+    {
+        db.Memberships.Add(membership);
         await db.SaveChangesAsync(cancellationToken);
     }
 }
