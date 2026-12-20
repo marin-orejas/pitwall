@@ -219,6 +219,65 @@ public sealed class LeagueEndpointTests : IDisposable
         Assert.Equal((HttpStatusCode.TooManyRequests, HttpStatusCode.NotFound), (overLimit.StatusCode, otherUser.StatusCode));
     }
 
+    [Fact]
+    public async Task StandingsListTheMembersWithoutTheirEmailAddresses()
+    {
+        using var ana = factory.CreateClient().Authenticate(TestAuthentication.CreateToken("ana", "ana@example.com", "Ana"));
+        using var ivo = factory.CreateClient().Authenticate(TestAuthentication.CreateToken("ivo", "ivo@example.com"));
+        var inviteCode = await CreateAndGetCodeAsync(ana, "Nedjeljna liga");
+        await JoinAsync(ivo, inviteCode);
+        var users = await factory.QueryAsync(db =>
+            db.Users.ToDictionaryAsync(u => u.FirebaseUid, u => u.Id, TestContext.Current.CancellationToken));
+
+        var response = await GetStandingsAsync(ivo, await GetLeagueIdAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var expected = JsonSerializer.SerializeToElement(new
+        {
+            leagueName = "Nedjeljna liga",
+            hasScores = false,
+            standings = new[]
+            {
+                new { userId = users["ana"], displayName = (string?)"Ana", position = 1, points = 0, isCurrentUser = false },
+                new { userId = users["ivo"], displayName = (string?)null, position = 1, points = 0, isCurrentUser = true },
+            },
+        });
+        Assert.True(JsonElement.DeepEquals(expected, body), body.ToString());
+    }
+
+    [Fact]
+    public async Task StandingsReturn403ForANonMember()
+    {
+        using var ana = ClientFor("ana");
+        using var ivo = ClientFor("ivo");
+        await CreateAsync(ana, "Nedjeljna liga");
+        var leagueId = await GetLeagueIdAsync();
+
+        var response = await GetStandingsAsync(ivo, leagueId);
+        var unknownLeague = await GetStandingsAsync(ivo, leagueId + 1);
+
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (response.StatusCode, unknownLeague.StatusCode));
+        Assert.DoesNotContain("Nedjeljna liga", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task StandingsReturn401WithoutToken()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await GetStandingsAsync(client, 1);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> GetStandingsAsync(HttpClient client, int leagueId) =>
+        client.GetAsync(
+            new Uri($"/api/leagues/{leagueId}/standings", UriKind.Relative), TestContext.Current.CancellationToken);
+
+    private Task<int> GetLeagueIdAsync() =>
+        factory.QueryAsync(db => db.Leagues.Select(l => l.Id).SingleAsync(TestContext.Current.CancellationToken));
+
     private static Task<HttpResponseMessage> JoinAsync(HttpClient client, string? inviteCode) =>
         client.PostAsJsonAsync(
             new Uri("/api/leagues/join", UriKind.Relative), new { inviteCode }, TestContext.Current.CancellationToken);
