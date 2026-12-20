@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import hr.foi.pitwall.core.domain.AuthSession
+import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.PredictionRepository
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.ServerClock
@@ -23,6 +24,9 @@ interface DataModule {
 
     @Binds
     fun bindPredictionRepository(repository: NetworkPredictionRepository): PredictionRepository
+
+    @Binds
+    fun bindLeagueRepository(repository: NetworkLeagueRepository): LeagueRepository
 
     @Binds
     fun bindServerClock(clock: NetworkServerClock): ServerClock
