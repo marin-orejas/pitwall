@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PitWall.Data.Jolpica;
+using PitWall.Data.Predictions;
 using PitWall.Data.Races;
 using PitWall.Data.Users;
 
@@ -19,7 +20,9 @@ public static class DataServiceCollectionExtensions
                 options.UseNpgsql(GetConnectionString(provider.GetRequiredService<IConfiguration>())))
             .AddScoped<UserRepository>()
             .AddScoped<CalendarRepository>()
-            .AddScoped<RaceRepository>();
+            .AddScoped<RaceRepository>()
+            .AddScoped<DriverRepository>()
+            .AddScoped<PredictionRepository>();
 
         services.AddOptions<JolpicaOptions>()
             .BindConfiguration(JolpicaOptions.SectionName)

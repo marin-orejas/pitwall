@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PitWall.Business.Predictions;
 using PitWall.Business.Races;
 using PitWall.Business.Users;
 
@@ -11,5 +12,6 @@ public static class BusinessServiceCollectionExtensions
             .AddScoped<UserService>()
             .AddScoped<CalendarSyncService>()
             .AddScoped<RaceService>()
+            .AddScoped<PredictionService>()
             .AddHostedService<RaceSyncJob>();
 }
