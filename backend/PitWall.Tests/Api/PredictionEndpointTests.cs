@@ -213,7 +213,7 @@ public sealed class PredictionEndpointTests : IDisposable
         await SeedAsync();
         using var ana = ClientFor("ana");
         using var ivo = ClientFor("ivo");
-        for (var i = 0; i < PredictionRateLimit.WritesPerMinute; i++)
+        for (var i = 0; i < WriteRateLimit.WritesPerMinute; i++)
         {
             Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(ana, vegas.Id, ValidPrediction())).StatusCode);
         }

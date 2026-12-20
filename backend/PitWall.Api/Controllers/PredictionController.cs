@@ -39,7 +39,7 @@ public class PredictionController(PredictionService predictionService, RaceServi
     }
 
     [HttpPut]
-    [EnableRateLimiting(PredictionRateLimit.PolicyName)]
+    [EnableRateLimiting(WriteRateLimit.PolicyName)]
     public async Task<IActionResult> Put(int raceId, PredictionRequest request, CancellationToken cancellationToken)
     {
         var user = await userService.GetOrCreateAsync(User, cancellationToken);

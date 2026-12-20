@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PitWall.Data.Jolpica;
+using PitWall.Data.Leagues;
 using PitWall.Data.Predictions;
 using PitWall.Data.Races;
 using PitWall.Data.Users;
@@ -22,7 +23,8 @@ public static class DataServiceCollectionExtensions
             .AddScoped<CalendarRepository>()
             .AddScoped<RaceRepository>()
             .AddScoped<DriverRepository>()
-            .AddScoped<PredictionRepository>();
+            .AddScoped<PredictionRepository>()
+            .AddScoped<LeagueRepository>();
 
         services.AddOptions<JolpicaOptions>()
             .BindConfiguration(JolpicaOptions.SectionName)
