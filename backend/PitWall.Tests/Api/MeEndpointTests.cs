@@ -55,6 +55,20 @@ public class MeEndpointTests
         Assert.Equal(new string('a', 256), body.GetProperty("displayName").GetString());
     }
 
+    [Theory]
+    [InlineData("  Ana\u0000\n ", "Ana")]
+    [InlineData(" \t ", null)]
+    public async Task CleansDisplayNameFromToken(string name, string? expected)
+    {
+        using var factory = new PitWallApiFactory();
+        using var client = factory.CreateClient()
+            .Authenticate(TestAuthentication.CreateToken("firebase-uid-1", name: name));
+
+        var body = await client.GetFromJsonAsync<JsonElement>(Me, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, body.GetProperty("displayName").GetString());
+    }
+
     [Fact]
     public async Task DropsEmailLongerThanColumn()
     {

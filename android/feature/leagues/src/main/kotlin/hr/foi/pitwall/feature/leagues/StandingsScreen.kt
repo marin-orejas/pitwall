@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -104,9 +105,11 @@ private fun StandingRow(standing: Standing) {
         },
         headlineContent = {
             Text(
-                text = standing.displayName?.takeIf { it.isNotBlank() }
+                text = standing.displayName
                     ?: stringResource(R.string.leagues_player_without_name, standing.userId),
                 fontWeight = if (isCurrentUser) FontWeight.Bold else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         trailingContent = {
