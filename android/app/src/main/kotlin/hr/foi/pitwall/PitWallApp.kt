@@ -12,7 +12,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -22,6 +25,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import hr.foi.pitwall.core.auth.AuthProvider
 import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.feature.leagues.LeagueRaceRoute
@@ -30,10 +35,13 @@ import hr.foi.pitwall.feature.leagues.StandingsRoute
 import hr.foi.pitwall.feature.races.CalendarRoute
 import hr.foi.pitwall.feature.races.PredictionRoute
 import hr.foi.pitwall.feature.races.RaceDetailRoute
+import hr.foi.pitwall.feature.settings.SettingsRoute
 
 @Composable
 fun PitWallApp(
     authProviders: Set<AuthProvider>,
+    reminderRaceId: Int?,
+    onReminderOpened: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SessionViewModel = hiltViewModel(),
 ) {
@@ -46,10 +54,23 @@ fun PitWallApp(
             onSignedIn = viewModel::onSignedIn,
             modifier = modifier,
         )
-        is SessionUiState.SignedIn -> MainTabs(modifier = modifier) { tab ->
-            when (tab) {
-                MainTab.Races -> RacesNavigation()
-                MainTab.Leagues -> LeaguesNavigation()
+        is SessionUiState.SignedIn -> CompositionLocalProvider(
+            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+        ) {
+            MainTabs(reminderRaceId = reminderRaceId, modifier = modifier) { tab ->
+                when (tab) {
+                    MainTab.Races -> RacesNavigation(
+                        reminderRaceId = reminderRaceId,
+                        onReminderOpened = onReminderOpened,
+                        calendar = { onRaceClick -> CalendarRoute(onRaceClick = onRaceClick) },
+                        raceDetail = { raceId, onBack, onPredictionClick ->
+                            RaceDetailRoute(raceId = raceId, onBack = onBack, onPredictionClick = onPredictionClick)
+                        },
+                        prediction = { raceId, onBack -> PredictionRoute(raceId = raceId, onBack = onBack) },
+                    )
+                    MainTab.Leagues -> LeaguesNavigation()
+                    MainTab.Settings -> SettingsRoute(onSignOut = viewModel::signOut)
+                }
             }
         }
     }
@@ -58,15 +79,22 @@ fun PitWallApp(
 internal enum class MainTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Races(R.string.tab_races, R.drawable.ic_calendar),
     Leagues(R.string.tab_leagues, R.drawable.ic_leagues),
+    Settings(R.string.tab_settings, R.drawable.ic_settings),
 }
 
 @Composable
 internal fun MainTabs(
+    reminderRaceId: Int?,
     modifier: Modifier = Modifier,
     content: @Composable (MainTab) -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Races) }
     val tabStates = rememberSaveableStateHolder()
+    LaunchedEffect(reminderRaceId) {
+        if (reminderRaceId != null) {
+            selectedTab = MainTab.Races
+        }
+    }
     BackHandler(enabled = selectedTab != MainTab.Races) { selectedTab = MainTab.Races }
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
@@ -120,24 +148,32 @@ private fun LeaguesNavigation(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RacesNavigation(modifier: Modifier = Modifier) {
+internal fun RacesNavigation(
+    reminderRaceId: Int?,
+    onReminderOpened: () -> Unit,
+    calendar: @Composable (onRaceClick: (Int) -> Unit) -> Unit,
+    raceDetail: @Composable (raceId: Int, onBack: () -> Unit, onPredictionClick: () -> Unit) -> Unit,
+    prediction: @Composable (raceId: Int, onBack: () -> Unit) -> Unit,
+) {
     var selectedRaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     var isPredicting by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(reminderRaceId) {
+        if (reminderRaceId != null) {
+            selectedRaceId = reminderRaceId
+            isPredicting = true
+            onReminderOpened()
+        }
+    }
     val raceId = selectedRaceId
     when {
-        raceId == null -> CalendarRoute(onRaceClick = { selectedRaceId = it }, modifier = modifier)
+        raceId == null -> calendar { selectedRaceId = it }
         isPredicting -> {
             BackHandler { isPredicting = false }
-            PredictionRoute(raceId = raceId, onBack = { isPredicting = false }, modifier = modifier)
+            key(raceId) { prediction(raceId) { isPredicting = false } }
         }
         else -> {
             BackHandler { selectedRaceId = null }
-            RaceDetailRoute(
-                raceId = raceId,
-                onBack = { selectedRaceId = null },
-                onPredictionClick = { isPredicting = true },
-                modifier = modifier,
-            )
+            raceDetail(raceId, { selectedRaceId = null }, { isPredicting = true })
         }
     }
 }

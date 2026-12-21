@@ -1,4 +1,4 @@
-package hr.foi.pitwall.feature.races
+package hr.foi.pitwall.core.ui
 
 import java.time.Instant
 import java.time.ZoneId

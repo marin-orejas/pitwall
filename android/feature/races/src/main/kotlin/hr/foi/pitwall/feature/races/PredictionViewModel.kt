@@ -12,6 +12,7 @@ import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
 import hr.foi.pitwall.core.domain.PredictionResult
 import hr.foi.pitwall.core.domain.RaceRepository
+import hr.foi.pitwall.core.domain.ReminderScheduler
 import hr.foi.pitwall.core.domain.ServerClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +73,7 @@ internal class PredictionViewModel @AssistedInject constructor(
     private val predictionRepository: PredictionRepository,
     private val raceRepository: RaceRepository,
     private val serverClock: ServerClock,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<PredictionUiState>(PredictionUiState.Loading)
     val uiState: StateFlow<PredictionUiState> = _uiState.asStateFlow()
@@ -114,6 +116,7 @@ internal class PredictionViewModel @AssistedInject constructor(
             val result = predictionRepository.savePrediction(raceId, prediction)
             if (result.isSuccess) {
                 savedPicks = state.picks
+                reminderScheduler.reschedule()
             }
             updateSuccess { current ->
                 when {
