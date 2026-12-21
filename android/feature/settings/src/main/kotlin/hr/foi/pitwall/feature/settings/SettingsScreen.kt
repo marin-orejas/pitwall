@@ -37,12 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.domain.ReminderOffset
 import hr.foi.pitwall.core.domain.ReminderSettings
 import hr.foi.pitwall.core.ui.LoadFailed
 import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
+import java.time.Instant
+import java.time.ZoneId
 
 @Composable
 fun SettingsRoute(
@@ -51,6 +54,12 @@ fun SettingsRoute(
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val demoClockViewModel: DemoClockViewModel = hiltViewModel()
+    val demoClock by demoClockViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleStartEffect(demoClockViewModel) {
+        demoClockViewModel.refresh()
+        onStopOrDispose {}
+    }
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(context.canNotify()) }
     LifecycleResumeEffect(context) {
@@ -63,6 +72,8 @@ fun SettingsRoute(
     )
     SettingsScreen(
         uiState = if (canNotify) uiState else uiState.withoutPermission(),
+        demoClock = demoClock,
+        zone = ZoneId.systemDefault(),
         onRemindersChange = { isEnabled ->
             when {
                 !isEnabled -> viewModel.disableReminders()
@@ -72,6 +83,7 @@ fun SettingsRoute(
             }
         },
         onOffsetSelect = viewModel::selectOffset,
+        onDemoMomentSelect = demoClockViewModel::moveTo,
         onRetry = viewModel::retry,
         onSignOut = onSignOut,
         modifier = modifier,
@@ -85,8 +97,11 @@ private fun Context.canNotify(): Boolean =
 @Composable
 internal fun SettingsScreen(
     uiState: SettingsUiState,
+    demoClock: DemoClockUiState,
+    zone: ZoneId,
     onRemindersChange: (Boolean) -> Unit,
     onOffsetSelect: (ReminderOffset) -> Unit,
+    onDemoMomentSelect: (DemoMoment) -> Unit,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,6 +122,9 @@ internal fun SettingsScreen(
                 )
             }
             OffsetPicker(selected = uiState.reminders.offset, onSelect = onOffsetSelect)
+            if (demoClock is DemoClockUiState.Visible) {
+                DemoClockSection(state = demoClock, zone = zone, onMomentSelect = onDemoMomentSelect)
+            }
             OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(R.string.settings_sign_out))
             }
@@ -172,8 +190,11 @@ private fun SettingsScreenPreview() {
     PitWallTheme {
         SettingsScreen(
             uiState = SettingsUiState.Success(ReminderSettings(isEnabled = true)),
+            demoClock = DemoClockUiState.Visible(Instant.parse("2026-11-21T03:00:00Z")),
+            zone = ZoneId.of("Europe/Zagreb"),
             onRemindersChange = {},
             onOffsetSelect = {},
+            onDemoMomentSelect = {},
             onRetry = {},
             onSignOut = {},
         )
