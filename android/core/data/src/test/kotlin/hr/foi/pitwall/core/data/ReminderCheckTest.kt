@@ -474,7 +474,7 @@ class ReminderCheckTest {
 
         override fun isSignedIn() = signedIn
 
-        override fun signOut() {
+        override suspend fun signOut() {
             signedIn = false
         }
     }

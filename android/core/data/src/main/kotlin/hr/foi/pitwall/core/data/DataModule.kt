@@ -1,6 +1,7 @@
 package hr.foi.pitwall.core.data
 
 import android.content.Context
+import androidx.credentials.CredentialManager
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -59,6 +60,10 @@ interface DataModule {
 
         @Provides
         fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+
+        @Provides
+        fun provideCredentialManager(@ApplicationContext context: Context): CredentialManager =
+            CredentialManager.create(context)
 
         @Provides
         @Singleton

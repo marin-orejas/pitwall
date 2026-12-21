@@ -126,7 +126,7 @@ class ReminderWorkerTest {
     private object SignedInSession : AuthSession {
         override fun isSignedIn(): Boolean = true
 
-        override fun signOut() = Unit
+        override suspend fun signOut() = Unit
     }
 
     private class FakeRaceRepository : RaceRepository {

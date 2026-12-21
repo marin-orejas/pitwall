@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -24,6 +25,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import hr.foi.pitwall.core.auth.AuthProvider
 import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.feature.leagues.LeagueRaceRoute
@@ -50,10 +53,17 @@ fun PitWallApp(
             onSignedIn = viewModel::onSignedIn,
             modifier = modifier,
         )
-        is SessionUiState.SignedIn -> MainTabs(reminderRaceId = reminderRaceId, modifier = modifier) { tab ->
-            when (tab) {
-                MainTab.Races -> RacesNavigation(reminderRaceId = reminderRaceId, onReminderOpened = onReminderOpened)
-                MainTab.Leagues -> LeaguesNavigation()
+        is SessionUiState.SignedIn -> CompositionLocalProvider(
+            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+        ) {
+            MainTabs(reminderRaceId = reminderRaceId, modifier = modifier) { tab ->
+                when (tab) {
+                    MainTab.Races -> RacesNavigation(
+                        reminderRaceId = reminderRaceId,
+                        onReminderOpened = onReminderOpened,
+                    )
+                    MainTab.Leagues -> LeaguesNavigation()
+                }
             }
         }
     }
