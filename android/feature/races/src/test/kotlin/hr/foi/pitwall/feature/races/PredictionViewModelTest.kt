@@ -926,6 +926,18 @@ class PredictionViewModelTest {
     }
 
     @Test
+    fun awaitsResultsUntilThePredictionOfARaceWithResultsIsScored() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            races = raceWithResults(lasVegasLocksAt),
+            clock = serverClock(untilLock = (-10).seconds),
+        )
+
+        assertEquals(lockedWithResults(picks, result = null), viewModel.uiState.value)
+        assertEquals(true, viewModel.awaitsResults())
+    }
+
+    @Test
     fun awaitsResultsOnlyAfterTheCountdownReachesTheLock() = runTest {
         val viewModel = lasVegasViewModel(repositoryWithPrediction())
         val whileOpen = viewModel.awaitsResults()

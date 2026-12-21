@@ -56,7 +56,7 @@ internal sealed interface PredictionUiState {
         val result: PredictionResult? = null,
     ) : PredictionUiState {
         val awaitsResults: Boolean
-            get() = isLocked && !hasResults
+            get() = isLocked && result == null && (!hasResults || picks.isNotEmpty())
 
         val canSave: Boolean
             get() = canPick && picks.size == PredictionField.entries.size
