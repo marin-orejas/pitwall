@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PitWall.Data;
 using PitWall.Data.Entities;
 using PitWall.Tests.Api;
@@ -73,13 +74,12 @@ public class PitWallDbContextTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void ThrowsWithKeyNameWhenConnectionStringIsMissing(string? connectionString)
+    public void FailsOnStartWhenConnectionStringIsMissing(string? connectionString)
     {
         using var factory = new PitWallHostFactory();
-        using var scope = WithConnectionString(factory, connectionString).Services.CreateScope();
+        using var host = WithConnectionString(factory, connectionString);
 
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => scope.ServiceProvider.GetRequiredService<PitWallDbContext>().Database.ProviderName);
+        var exception = Assert.Throws<OptionsValidationException>(() => host.Services);
 
         Assert.Contains("ConnectionStrings:PitWall", exception.Message, StringComparison.Ordinal);
     }
