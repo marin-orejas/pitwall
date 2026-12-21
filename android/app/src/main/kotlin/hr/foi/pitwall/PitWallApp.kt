@@ -35,6 +35,7 @@ import hr.foi.pitwall.feature.leagues.StandingsRoute
 import hr.foi.pitwall.feature.races.CalendarRoute
 import hr.foi.pitwall.feature.races.PredictionRoute
 import hr.foi.pitwall.feature.races.RaceDetailRoute
+import hr.foi.pitwall.feature.settings.SettingsRoute
 
 @Composable
 fun PitWallApp(
@@ -63,6 +64,7 @@ fun PitWallApp(
                         onReminderOpened = onReminderOpened,
                     )
                     MainTab.Leagues -> LeaguesNavigation()
+                    MainTab.Settings -> SettingsRoute(onSignOut = viewModel::signOut)
                 }
             }
         }
@@ -72,6 +74,7 @@ fun PitWallApp(
 internal enum class MainTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Races(R.string.tab_races, R.drawable.ic_calendar),
     Leagues(R.string.tab_leagues, R.drawable.ic_leagues),
+    Settings(R.string.tab_settings, R.drawable.ic_settings),
 }
 
 @Composable
