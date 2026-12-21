@@ -133,6 +133,42 @@ public sealed class DevClockEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Returns403AndKeepsTheTimeForAnotherUser()
+    {
+        using var demo = InEnvironment("Demo");
+        using var owner = demo.CreateClient().Authenticate(TestAuthentication.CreateToken("user-1"));
+        using var other = demo.CreateClient().Authenticate(TestAuthentication.CreateToken("user-2"));
+        await PostAsync(owner, new { utcNow = LasVegasQualifying });
+
+        var response = await PostAsync(other, new { utcNow = LasVegasQualifying.AddDays(1) });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        AssertJustAfter(LasVegasQualifying, await GetTimeAsync(owner));
+    }
+
+    [Fact]
+    public async Task HidesTheSimulatedTimeFromAnotherUser()
+    {
+        using var demo = InEnvironment("Demo");
+        using var client = demo.CreateClient().Authenticate(TestAuthentication.CreateToken("user-2"));
+
+        var response = await GetClockAsync(client);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Returns403WhenNoClockOwnerIsSet()
+    {
+        using var demo = InEnvironment("Demo", clockOwnerUid: "");
+        using var client = demo.CreateClient().Authenticate(TestAuthentication.CreateToken("user-1"));
+
+        var response = await PostAsync(client, new { utcNow = LasVegasQualifying });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Development")]
@@ -161,8 +197,10 @@ public sealed class DevClockEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private WebApplicationFactory<Program> InEnvironment(string environment) =>
-        factory.WithTestAuthentication().WithWebHostBuilder(host => host.UseEnvironment(environment));
+    private WebApplicationFactory<Program> InEnvironment(string environment, string clockOwnerUid = "user-1") =>
+        factory.WithTestAuthentication().WithWebHostBuilder(host => host
+            .UseEnvironment(environment)
+            .UseSetting("Demo:ClockOwnerUid", clockOwnerUid));
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, object request) =>
         client.PostAsJsonAsync(Clock, request, TestContext.Current.CancellationToken);

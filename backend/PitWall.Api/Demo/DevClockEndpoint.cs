@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
+using PitWall.Api.Authentication;
 using PitWall.Api.Contracts;
 
 namespace PitWall.Api.Demo;
@@ -10,7 +12,13 @@ public static class DevClockEndpoint
 
     public static void MapDevClock(this IEndpointRouteBuilder endpoints)
     {
-        var clock = endpoints.MapGroup("/api/dev/clock").WithTags("DevClock");
+        var ownerUid = endpoints.ServiceProvider.GetRequiredService<IOptions<DemoOptions>>().Value.ClockOwnerUid;
+        var clock = endpoints.MapGroup("/api/dev/clock")
+            .WithTags("DevClock")
+            .RequireAuthorization(policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context =>
+                    !string.IsNullOrEmpty(ownerUid) && context.User.GetFirebaseUid() == ownerUid));
         clock.MapGet("", GetClock);
         clock.MapPost("", MoveClock);
     }
