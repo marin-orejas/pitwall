@@ -1,7 +1,6 @@
 package hr.foi.pitwall.feature.races
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +25,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
+import hr.foi.pitwall.core.ui.LoadFailed
+import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -134,29 +133,6 @@ private fun RaceRow(
             }
         },
     )
-}
-
-@Composable
-internal fun LoadingIndicator(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-internal fun LoadFailed(
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(text = stringResource(R.string.races_load_failed), color = MaterialTheme.colorScheme.error)
-        Button(onClick = onRetry) {
-            Text(text = stringResource(R.string.races_retry))
-        }
-    }
 }
 
 @Preview(showBackground = true)

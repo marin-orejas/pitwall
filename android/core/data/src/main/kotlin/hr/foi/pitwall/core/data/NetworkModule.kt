@@ -41,6 +41,10 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideLeagueApi(retrofit: Retrofit): LeagueApi = retrofit.create()
+
+    @Provides
+    @Singleton
     fun provideTimeApi(retrofit: Retrofit): TimeApi = retrofit.create()
 
     internal fun createRetrofit(baseUrl: String, client: OkHttpClient): Retrofit {

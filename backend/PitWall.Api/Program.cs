@@ -22,7 +22,7 @@ else
 builder.Services.AddPitWallData();
 builder.Services.AddPitWallBusiness();
 builder.Services.AddFirebaseAuthentication();
-builder.Services.AddPredictionRateLimit();
+builder.Services.AddWriteRateLimit();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();

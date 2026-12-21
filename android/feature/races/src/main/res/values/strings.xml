@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="races_calendar_title">Kalendar sezone</string>
-    <string name="races_load_failed">Podaci se ne mogu učitati. Provjeri vezu i pokušaj ponovno.</string>
-    <string name="races_retry">Pokušaj ponovno</string>
     <string name="races_calendar_empty">Kalendar sezone još nije dostupan.</string>
     <string name="races_round">%1$d. kolo</string>
     <string name="races_round_place">%1$d. kolo · %2$s, %3$s</string>

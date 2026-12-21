@@ -31,6 +31,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import hr.foi.pitwall.core.domain.Driver
+import hr.foi.pitwall.core.ui.LoadFailed
+import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours

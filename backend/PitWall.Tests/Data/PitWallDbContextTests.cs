@@ -40,6 +40,8 @@ public class PitWallDbContextTests
     [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
     [InlineData(typeof(Prediction), new[] { nameof(Prediction.UserId), nameof(Prediction.RaceId) })]
+    [InlineData(typeof(League), new[] { nameof(League.InviteCode) })]
+    [InlineData(typeof(Membership), new[] { nameof(Membership.LeagueId), nameof(Membership.UserId) })]
     public void EntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
     {
         using var factory = new PitWallHostFactory();
