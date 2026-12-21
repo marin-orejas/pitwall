@@ -24,6 +24,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,9 +36,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.domain.ReminderOffset
 import hr.foi.pitwall.core.domain.ReminderSettings
+import hr.foi.pitwall.core.ui.LoadFailed
 import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
 
@@ -47,28 +52,34 @@ fun SettingsRoute(
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var canNotify by remember { mutableStateOf(context.canNotify()) }
+    LifecycleResumeEffect(context) {
+        canNotify = context.canNotify()
+        onPauseOrDispose {}
+    }
     val permissionRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
         viewModel::enableReminders,
     )
     SettingsScreen(
-        uiState = uiState,
+        uiState = if (canNotify) uiState else uiState.withoutPermission(),
         onRemindersChange = { isEnabled ->
             when {
                 !isEnabled -> viewModel.disableReminders()
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !context.canNotify() ->
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !canNotify ->
                     permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else -> viewModel.enableReminders(isPermissionGranted = true)
             }
         },
         onOffsetSelect = viewModel::selectOffset,
+        onRetry = viewModel::retry,
         onSignOut = onSignOut,
         modifier = modifier,
     )
 }
 
 private fun Context.canNotify(): Boolean =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
 
 @Composable
@@ -76,11 +87,13 @@ internal fun SettingsScreen(
     uiState: SettingsUiState,
     onRemindersChange: (Boolean) -> Unit,
     onOffsetSelect: (ReminderOffset) -> Unit,
+    onRetry: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
         SettingsUiState.Loading -> LoadingIndicator(modifier)
+        SettingsUiState.Error -> LoadFailed(onRetry = onRetry, modifier = modifier)
         is SettingsUiState.Success -> Column(
             modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -161,6 +174,7 @@ private fun SettingsScreenPreview() {
             uiState = SettingsUiState.Success(ReminderSettings(isEnabled = true)),
             onRemindersChange = {},
             onOffsetSelect = {},
+            onRetry = {},
             onSignOut = {},
         )
     }

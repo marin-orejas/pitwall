@@ -26,9 +26,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            reminderRaceId = intent.reminderRaceId()
-        }
+        reminderRaceId = (savedInstanceState ?: intent.extras)?.reminderRaceId()
         enableEdgeToEdge()
         setContent {
             PitWallTheme {
@@ -46,9 +44,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        reminderRaceId = intent.reminderRaceId()
+        reminderRaceId = intent.extras?.reminderRaceId()
     }
 
-    private fun Intent.reminderRaceId(): Int? =
-        if (hasExtra(EXTRA_REMINDER_RACE_ID)) getIntExtra(EXTRA_REMINDER_RACE_ID, 0) else null
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        reminderRaceId?.let(outState::putReminderRaceId)
+    }
 }

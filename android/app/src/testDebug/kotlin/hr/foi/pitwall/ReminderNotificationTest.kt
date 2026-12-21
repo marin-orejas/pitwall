@@ -9,6 +9,7 @@ import java.time.Instant
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,7 +58,7 @@ class ReminderNotificationTest {
 
         val pendingIntent = shadowOf(notifications.getNotification(42).contentIntent)
         assertEquals(MainActivity::class.java.name, pendingIntent.savedIntent.component?.className)
-        assertEquals(42, pendingIntent.savedIntent.getIntExtra(EXTRA_REMINDER_RACE_ID, 0))
+        assertEquals(42, pendingIntent.savedIntent.extras?.reminderRaceId())
         assertTrue(pendingIntent.isImmutable)
     }
 
@@ -71,15 +72,27 @@ class ReminderNotificationTest {
 
         assertNotNull(notifications.getNotification(42))
         val qatar = shadowOf(notifications.getNotification(43).contentIntent)
-        assertEquals(43, qatar.savedIntent.getIntExtra(EXTRA_REMINDER_RACE_ID, 0))
+        assertEquals(43, qatar.savedIntent.extras?.reminderRaceId())
+    }
+
+    @Test
+    fun removesTheShownReminder() {
+        shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notifier = ReminderNotification(application)
+        notifier.notify(42, "Las Vegas Grand Prix", lasVegasLock)
+
+        notifier.clear()
+
+        assertNull(notifications.getNotification(42))
     }
 
     @Test
     fun showsNothingWithoutThePermission() {
         shadowOf(application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
-        ReminderNotification(application).notify(42, "Las Vegas Grand Prix", lasVegasLock)
+        val isShown = ReminderNotification(application).notify(42, "Las Vegas Grand Prix", lasVegasLock)
 
+        assertFalse(isShown)
         assertNull(notifications.getNotification(42))
     }
 }

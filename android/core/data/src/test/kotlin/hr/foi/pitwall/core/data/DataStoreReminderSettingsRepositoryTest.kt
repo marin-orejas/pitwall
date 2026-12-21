@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,7 +26,7 @@ class DataStoreReminderSettingsRepositoryTest {
     private var scope = CoroutineScope(Dispatchers.IO)
     private var repository = openRepository()
 
-    private val lock = Instant.parse("2026-11-21T04:00:00Z")
+    private val remindedAt = Instant.parse("2026-11-21T01:00:00Z")
 
     @After
     fun closeDataStore() = runBlocking {
@@ -47,7 +48,7 @@ class DataStoreReminderSettingsRepositoryTest {
 
     @Test
     fun isDisabledWithThreeHoursByDefault() = runTest {
-        val settings = repository.getSettings()
+        val settings = repository.getSettings().getOrThrow()
 
         assertEquals(ReminderSettings(isEnabled = false, offset = ReminderOffset.ThreeHours), settings)
     }
@@ -59,7 +60,7 @@ class DataStoreReminderSettingsRepositoryTest {
 
             repository.saveSettings(saved)
 
-            assertEquals(saved, repository.getSettings())
+            assertEquals(saved, repository.getSettings().getOrThrow())
         }
     }
 
@@ -71,7 +72,7 @@ class DataStoreReminderSettingsRepositoryTest {
 
             restartApp()
 
-            assertEquals(saved, repository.getSettings())
+            assertEquals(saved, repository.getSettings().getOrThrow())
         }
     }
 
@@ -82,50 +83,70 @@ class DataStoreReminderSettingsRepositoryTest {
 
         repository.saveSettings(disabled)
 
-        assertEquals(disabled, repository.getSettings())
+        assertEquals(disabled, repository.getSettings().getOrThrow())
     }
 
     @Test
-    fun hasNoLastRemindedLockAtFirst() = runTest {
-        assertNull(repository.getLastRemindedLock())
+    fun hasNoLastReminderAtFirst() = runTest {
+        assertNull(repository.getLastReminder().getOrThrow())
     }
 
     @Test
-    fun returnsTheLatestSavedRemindedLock() = runTest {
-        repository.saveLastRemindedLock(lock)
-        assertEquals(lock, repository.getLastRemindedLock())
-        val nextLock = Instant.parse("2026-11-28T18:00:00Z")
+    fun returnsTheLatestSavedReminder() = runTest {
+        repository.saveLastReminder(remindedAt)
+        assertEquals(remindedAt, repository.getLastReminder().getOrThrow())
+        val nextReminder = Instant.parse("2026-11-28T15:00:00Z")
 
-        repository.saveLastRemindedLock(nextLock)
+        repository.saveLastReminder(nextReminder)
 
-        assertEquals(nextLock, repository.getLastRemindedLock())
+        assertEquals(nextReminder, repository.getLastReminder().getOrThrow())
     }
 
     @Test
-    fun keepsTheLastRemindedLockAfterAnAppRestart() = runTest {
-        repository.saveLastRemindedLock(lock)
+    fun keepsTheLastReminderAfterAnAppRestart() = runTest {
+        repository.saveLastReminder(remindedAt)
 
         restartApp()
 
-        assertEquals(lock, repository.getLastRemindedLock())
+        assertEquals(remindedAt, repository.getLastReminder().getOrThrow())
     }
 
     @Test
-    fun savingTheSettingsKeepsTheLastRemindedLock() = runTest {
-        repository.saveLastRemindedLock(lock)
+    fun savingTheSettingsKeepsTheLastReminder() = runTest {
+        repository.saveLastReminder(remindedAt)
 
         repository.saveSettings(ReminderSettings(isEnabled = true, offset = ReminderOffset.OneHour))
 
-        assertEquals(lock, repository.getLastRemindedLock())
+        assertEquals(remindedAt, repository.getLastReminder().getOrThrow())
     }
 
     @Test
-    fun savingTheLastRemindedLockKeepsTheSettings() = runTest {
+    fun clearingTheLastReminderKeepsTheSettings() = runTest {
+        val saved = ReminderSettings(isEnabled = true, offset = ReminderOffset.OneHour)
+        repository.saveSettings(saved)
+        repository.saveLastReminder(remindedAt)
+
+        repository.clearLastReminder()
+
+        assertNull(repository.getLastReminder().getOrThrow())
+        assertEquals(saved, repository.getSettings().getOrThrow())
+    }
+
+    @Test
+    fun failsWhenTheFileCannotBeRead() = runTest {
+        File(folder.root, "settings.preferences_pb").writeText("not preferences")
+
+        assertTrue(repository.getSettings().isFailure)
+        assertTrue(repository.saveSettings(ReminderSettings()).isFailure)
+    }
+
+    @Test
+    fun savingTheLastReminderKeepsTheSettings() = runTest {
         val saved = ReminderSettings(isEnabled = true, offset = ReminderOffset.OneHour)
         repository.saveSettings(saved)
 
-        repository.saveLastRemindedLock(lock)
+        repository.saveLastReminder(remindedAt)
 
-        assertEquals(saved, repository.getSettings())
+        assertEquals(saved, repository.getSettings().getOrThrow())
     }
 }

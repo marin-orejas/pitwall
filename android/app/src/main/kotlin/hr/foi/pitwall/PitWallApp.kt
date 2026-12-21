@@ -62,6 +62,11 @@ fun PitWallApp(
                     MainTab.Races -> RacesNavigation(
                         reminderRaceId = reminderRaceId,
                         onReminderOpened = onReminderOpened,
+                        calendar = { onRaceClick -> CalendarRoute(onRaceClick = onRaceClick) },
+                        raceDetail = { raceId, onBack, onPredictionClick ->
+                            RaceDetailRoute(raceId = raceId, onBack = onBack, onPredictionClick = onPredictionClick)
+                        },
+                        prediction = { raceId, onBack -> PredictionRoute(raceId = raceId, onBack = onBack) },
                     )
                     MainTab.Leagues -> LeaguesNavigation()
                     MainTab.Settings -> SettingsRoute(onSignOut = viewModel::signOut)
@@ -143,10 +148,12 @@ private fun LeaguesNavigation(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RacesNavigation(
+internal fun RacesNavigation(
     reminderRaceId: Int?,
     onReminderOpened: () -> Unit,
-    modifier: Modifier = Modifier,
+    calendar: @Composable (onRaceClick: (Int) -> Unit) -> Unit,
+    raceDetail: @Composable (raceId: Int, onBack: () -> Unit, onPredictionClick: () -> Unit) -> Unit,
+    prediction: @Composable (raceId: Int, onBack: () -> Unit) -> Unit,
 ) {
     var selectedRaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     var isPredicting by rememberSaveable { mutableStateOf(false) }
@@ -159,21 +166,14 @@ private fun RacesNavigation(
     }
     val raceId = selectedRaceId
     when {
-        raceId == null -> CalendarRoute(onRaceClick = { selectedRaceId = it }, modifier = modifier)
+        raceId == null -> calendar { selectedRaceId = it }
         isPredicting -> {
             BackHandler { isPredicting = false }
-            key(raceId) {
-                PredictionRoute(raceId = raceId, onBack = { isPredicting = false }, modifier = modifier)
-            }
+            key(raceId) { prediction(raceId) { isPredicting = false } }
         }
         else -> {
             BackHandler { selectedRaceId = null }
-            RaceDetailRoute(
-                raceId = raceId,
-                onBack = { selectedRaceId = null },
-                onPredictionClick = { isPredicting = true },
-                modifier = modifier,
-            )
+            raceDetail(raceId, { selectedRaceId = null }, { isPredicting = true })
         }
     }
 }

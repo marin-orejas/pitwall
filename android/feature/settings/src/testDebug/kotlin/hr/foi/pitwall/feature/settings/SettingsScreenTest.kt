@@ -32,6 +32,7 @@ class SettingsScreenTest {
             uiState = state,
             onRemindersChange = { remindersChange = it },
             onOffsetSelect = { selectedOffset = it },
+            onRetry = {},
             onSignOut = { isSignedOut = true },
         )
     }

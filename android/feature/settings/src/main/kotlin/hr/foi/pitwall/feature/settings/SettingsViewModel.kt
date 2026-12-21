@@ -16,11 +16,20 @@ import javax.inject.Inject
 internal sealed interface SettingsUiState {
     data object Loading : SettingsUiState
 
+    data object Error : SettingsUiState
+
     data class Success(
         val reminders: ReminderSettings,
         val isPermissionDenied: Boolean = false,
     ) : SettingsUiState
 }
+
+internal fun SettingsUiState.withoutPermission(): SettingsUiState =
+    if (this is SettingsUiState.Success && reminders.isEnabled) {
+        copy(reminders = reminders.copy(isEnabled = false), isPermissionDenied = true)
+    } else {
+        this
+    }
 
 @HiltViewModel
 internal class SettingsViewModel @Inject constructor(
@@ -31,9 +40,12 @@ internal class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            _uiState.value = SettingsUiState.Success(settingsRepository.getSettings())
-        }
+        load()
+    }
+
+    fun retry() {
+        _uiState.value = SettingsUiState.Loading
+        load()
     }
 
     fun enableReminders(isPermissionGranted: Boolean) {
@@ -62,15 +74,21 @@ internal class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun load() {
+        viewModelScope.launch {
+            _uiState.value = settingsRepository.getSettings().fold(
+                onSuccess = { SettingsUiState.Success(it) },
+                onFailure = { SettingsUiState.Error },
+            )
+        }
+    }
+
     private fun save(reminders: ReminderSettings) {
         _uiState.value = SettingsUiState.Success(reminders)
         viewModelScope.launch {
             settingsRepository.saveSettings(reminders)
-            if (reminders.isEnabled) {
-                reminderScheduler.reschedule()
-            } else {
-                reminderScheduler.cancel()
-            }
+                .onSuccess { if (reminders.isEnabled) reminderScheduler.reschedule() else reminderScheduler.cancel() }
+                .onFailure { _uiState.value = SettingsUiState.Error }
         }
     }
 }

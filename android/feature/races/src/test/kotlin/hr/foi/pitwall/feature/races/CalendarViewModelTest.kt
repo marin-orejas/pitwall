@@ -59,6 +59,8 @@ class CalendarViewModelTest {
         }
 
         override fun cancel() = Unit
+
+        override suspend fun reset() = Unit
     }
 
     private val scheduler = FakeReminderScheduler()

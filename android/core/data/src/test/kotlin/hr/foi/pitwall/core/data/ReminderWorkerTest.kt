@@ -26,9 +26,16 @@ import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,24 +53,31 @@ class ReminderWorkerTest {
     private lateinit var workManager: WorkManager
     private lateinit var scheduler: WorkManagerReminderScheduler
     private val races = FakeRaceRepository()
+    private val notifier = FakeReminderNotifier()
+    private val dataStoreScope = CoroutineScope(Dispatchers.IO)
+    private val settings = DataStoreReminderSettingsRepository(
+        PreferenceDataStoreFactory.create(scope = dataStoreScope) { File(folder.root, "settings.preferences_pb") },
+    )
 
     @Before
     fun setUpWorkManager() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().build())
         workManager = WorkManager.getInstance(context)
-        scheduler = WorkManagerReminderScheduler(workManager)
+        scheduler = WorkManagerReminderScheduler(workManager, notifier, settings)
+    }
+
+    @After
+    fun closeDataStore() = runBlocking {
+        dataStoreScope.coroutineContext.job.cancelAndJoin()
     }
 
     private fun scheduledWork(): List<WorkInfo> =
         workManager.getWorkInfosForUniqueWork(WorkManagerReminderScheduler.WORK_NAME).get()
             .filter { !it.state.isFinished }
 
-    private suspend fun TestScope.runWorker(): ListenableWorker.Result {
-        val settings = DataStoreReminderSettingsRepository(
-            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "settings.preferences_pb") },
-        )
+    private suspend fun runWorker(): ListenableWorker.Result {
         settings.saveSettings(ReminderSettings(isEnabled = true))
-        val check = ReminderCheck(settings, SignedInSession, races, NoPredictions, FixedClock, SilentNotifier)
+        val check = ReminderCheck(settings, SignedInSession, races, NoPredictions, FixedClock, notifier)
         val worker = TestListenableWorkerBuilder<ReminderWorker>(context)
             .setWorkerFactory(
                 object : WorkerFactory() {
@@ -103,6 +117,19 @@ class ReminderWorkerTest {
         scheduler.cancel()
 
         assertEquals(emptyList<WorkInfo>(), scheduledWork())
+    }
+
+    @Test
+    fun leavesNothingOfTheReminderAfterAReset() = runTest {
+        scheduler.scheduleNext(Duration.ofHours(13))
+        notifier.isShown = true
+        settings.saveLastReminder(Instant.parse("2026-11-21T01:00:00Z"))
+
+        scheduler.reset()
+
+        assertEquals(emptyList<WorkInfo>(), scheduledWork())
+        assertFalse(notifier.isShown)
+        assertNull(settings.getLastReminder().getOrThrow())
     }
 
     @Test
@@ -165,7 +192,16 @@ class ReminderWorkerTest {
         override fun now(): Instant = Instant.parse("2026-11-20T12:00:00Z")
     }
 
-    private object SilentNotifier : ReminderNotifier {
-        override fun notify(raceId: Int, raceName: String, locksAt: Instant) = Unit
+    private class FakeReminderNotifier : ReminderNotifier {
+        var isShown = false
+
+        override fun notify(raceId: Int, raceName: String, locksAt: Instant): Boolean {
+            isShown = true
+            return true
+        }
+
+        override fun clear() {
+            isShown = false
+        }
     }
 }

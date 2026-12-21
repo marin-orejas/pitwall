@@ -4,4 +4,6 @@ interface ReminderScheduler {
     fun reschedule()
 
     fun cancel()
+
+    suspend fun reset()
 }

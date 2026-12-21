@@ -1,5 +1,6 @@
 package hr.foi.pitwall.core.data
 
+import android.os.Looper
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
@@ -9,12 +10,12 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class FirebaseAuthSessionTest {
@@ -41,6 +42,25 @@ class FirebaseAuthSessionTest {
         }
     }
 
+    private var isFirebaseNotified = false
+
+    private fun listenToFirebase() {
+        auth.addAuthStateListener { isFirebaseNotified = true }
+        shadowOf(Looper.getMainLooper()).idle()
+        isFirebaseNotified = false
+    }
+
+    @Test
+    fun signsOutFromFirebase() = runTest {
+        val session = FirebaseAuthSession(auth, FakeCredentialManager(CredentialManager.create(context)))
+        listenToFirebase()
+
+        session.signOut()
+
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(isFirebaseNotified)
+    }
+
     @Test
     fun clearsTheCredentialStateOnSignOut() = runTest {
         val credentialManager = FakeCredentialManager(CredentialManager.create(context))
@@ -49,7 +69,6 @@ class FirebaseAuthSessionTest {
         session.signOut()
 
         assertTrue(credentialManager.isCleared)
-        assertFalse(session.isSignedIn())
     }
 
     @Test
@@ -57,9 +76,11 @@ class FirebaseAuthSessionTest {
         val credentialManager =
             FakeCredentialManager(CredentialManager.create(context), ClearCredentialUnknownException())
         val session = FirebaseAuthSession(auth, credentialManager)
+        listenToFirebase()
 
         session.signOut()
 
-        assertFalse(session.isSignedIn())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(isFirebaseNotified)
     }
 }

@@ -4,6 +4,7 @@ import hr.foi.pitwall.core.domain.ReminderOffset
 import hr.foi.pitwall.core.domain.ReminderScheduler
 import hr.foi.pitwall.core.domain.ReminderSettings
 import hr.foi.pitwall.core.domain.ReminderSettingsRepository
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,14 +37,18 @@ class SettingsViewModelTest {
         var saved: ReminderSettings,
         private val gate: CompletableDeferred<Unit>? = null,
     ) : ReminderSettingsRepository {
-        override suspend fun getSettings(): ReminderSettings {
+        var failure: IOException? = null
+
+        override suspend fun getSettings(): Result<ReminderSettings> {
             gate?.await()
-            return saved
+            return failure?.let { Result.failure(it) } ?: Result.success(saved)
         }
 
-        override suspend fun saveSettings(settings: ReminderSettings) {
+        override suspend fun saveSettings(settings: ReminderSettings): Result<Unit> {
             yield()
+            failure?.let { return Result.failure(it) }
             saved = settings
+            return Result.success(Unit)
         }
     }
 
@@ -58,6 +63,8 @@ class SettingsViewModelTest {
         override fun cancel() {
             scheduledWith = null
         }
+
+        override suspend fun reset() = cancel()
     }
 
     private val disabled = ReminderSettings(isEnabled = false, offset = ReminderOffset.OneDay)
@@ -219,6 +226,49 @@ class SettingsViewModelTest {
 
         assertEquals(disabled.copy(offset = ReminderOffset.OneHour), repository.saved)
         assertNull(scheduler.scheduledWith)
+    }
+
+    @Test
+    fun showsErrorUntilTheSettingsCanBeLoaded() = runTest {
+        val repository = FakeReminderSettingsRepository(enabled)
+        repository.failure = IOException()
+        val viewModel = SettingsViewModel(repository, FakeReminderScheduler(repository))
+        advanceUntilIdle()
+        assertEquals(SettingsUiState.Error, viewModel.uiState.value)
+        repository.failure = null
+
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals(SettingsUiState.Success(enabled), viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsErrorAndSchedulesNothingWhenSavingFails() = runTest {
+        val repository = FakeReminderSettingsRepository(disabled)
+        val scheduler = FakeReminderScheduler(repository)
+        val viewModel = SettingsViewModel(repository, scheduler)
+        advanceUntilIdle()
+        repository.failure = IOException()
+
+        viewModel.enableReminders(isPermissionGranted = true)
+        advanceUntilIdle()
+
+        assertEquals(SettingsUiState.Error, viewModel.uiState.value)
+        assertNull(scheduler.scheduledWith)
+    }
+
+    @Test
+    fun showsRemindersAsDisabledWhenThePermissionIsTakenAway() {
+        assertEquals(
+            SettingsUiState.Success(disabled, isPermissionDenied = true),
+            SettingsUiState.Success(enabled).withoutPermission(),
+        )
+    }
+
+    @Test
+    fun showsNoPermissionWarningWhileRemindersAreDisabled() {
+        assertEquals(SettingsUiState.Success(disabled), SettingsUiState.Success(disabled).withoutPermission())
     }
 
     @Test

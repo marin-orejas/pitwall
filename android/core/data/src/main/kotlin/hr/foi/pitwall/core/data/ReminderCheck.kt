@@ -7,6 +7,7 @@ import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.ReminderNotifier
 import hr.foi.pitwall.core.domain.ServerClock
 import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 
 class ReminderCheck @Inject constructor(
@@ -18,7 +19,7 @@ class ReminderCheck @Inject constructor(
     private val notifier: ReminderNotifier,
 ) {
     suspend fun run(): Result<Duration?> {
-        val settings = settingsRepository.getSettings()
+        val settings = settingsRepository.getSettings().getOrElse { return Result.failure(it) }
         if (!settings.isEnabled || !authSession.isSignedIn()) {
             return Result.success(null)
         }
@@ -34,13 +35,14 @@ class ReminderCheck @Inject constructor(
             if (prediction != null) {
                 return@forEach
             }
-            val delay = Duration.between(serverClock.now(), locksAt.minus(settings.offset.duration))
+            val remindAt = locksAt.minus(settings.offset.duration)
+            val delay = Duration.between(serverClock.now(), remindAt)
             if (delay > Duration.ZERO) {
                 return Result.success(delay)
             }
-            if (settingsRepository.getLastRemindedLock() != locksAt) {
-                notifier.notify(race.id, race.name, locksAt)
-                settingsRepository.saveLastRemindedLock(locksAt)
+            val lastReminder = settingsRepository.getLastReminder().getOrElse { return Result.failure(it) }
+            if (remindAt > (lastReminder ?: Instant.MIN) && notifier.notify(race.id, race.name, locksAt)) {
+                settingsRepository.saveLastReminder(remindAt).onFailure { return Result.failure(it) }
             }
         }
         return Result.success(null)

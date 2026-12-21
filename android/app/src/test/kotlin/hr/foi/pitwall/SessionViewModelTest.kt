@@ -42,12 +42,14 @@ class SessionViewModelTest {
     }
 
     private class FakeReminderScheduler : ReminderScheduler {
-        var isCancelled = false
+        var isReset = false
 
         override fun reschedule() = Unit
 
-        override fun cancel() {
-            isCancelled = true
+        override fun cancel() = Unit
+
+        override suspend fun reset() {
+            isReset = true
         }
     }
 
@@ -94,7 +96,7 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun showsSignInAndCancelsTheReminderAfterSignOut() = runTest {
+    fun showsSignInAndResetsTheReminderAfterSignOut() = runTest {
         val session = FakeAuthSession(signedIn = true)
         val viewModel = SessionViewModel(session, FakeUserRepository(Result.success(profile)), scheduler)
         advanceUntilIdle()
@@ -104,7 +106,7 @@ class SessionViewModelTest {
 
         assertEquals(SessionUiState.SignedOut(errorMessage = null), viewModel.uiState.value)
         assertFalse(session.signedIn)
-        assertTrue(scheduler.isCancelled)
+        assertTrue(scheduler.isReset)
     }
 
     @Test

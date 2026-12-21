@@ -224,6 +224,49 @@ class ReminderCheckTest {
     }
 
     @Test
+    fun remindsAgainWhenAShorterOffsetIsChosenAfterTheReminder() = runTest {
+        enableReminders(ReminderOffset.OneDay)
+        races.weekends = listOf(lasVegas)
+        clock.time = Instant.parse("2026-11-20T08:00:00Z")
+        check().run().getOrThrow()
+        enableReminders(ReminderOffset.OneHour)
+        val delay = check().run().getOrThrow()
+        clock.time = Instant.parse("2026-11-21T03:00:00Z")
+
+        check().run().getOrThrow()
+
+        assertEquals(Duration.ofHours(19), delay)
+        assertEquals(listOf(lasVegasReminder, lasVegasReminder), notifier.reminders)
+    }
+
+    @Test
+    fun doesNotRemindAgainWhenALongerOffsetIsChosenAfterTheReminder() = runTest {
+        enableReminders(ReminderOffset.OneHour)
+        races.weekends = listOf(lasVegas)
+        clock.time = Instant.parse("2026-11-21T03:00:00Z")
+        check().run().getOrThrow()
+        enableReminders(ReminderOffset.OneDay)
+
+        check().run().getOrThrow()
+
+        assertEquals(listOf(lasVegasReminder), notifier.reminders)
+    }
+
+    @Test
+    fun remindsOnceThePermissionIsBack() = runTest {
+        enableReminders()
+        races.weekends = listOf(lasVegas)
+        clock.time = Instant.parse("2026-11-21T01:00:00Z")
+        notifier.isPermitted = false
+        check().run().getOrThrow()
+        notifier.isPermitted = true
+
+        check().run().getOrThrow()
+
+        assertEquals(listOf(lasVegasReminder), notifier.reminders)
+    }
+
+    @Test
     fun remindsForTheNextRaceWhenItsTimeComes() = runTest {
         enableReminders()
         races.weekends = listOf(lasVegas, qatar)
@@ -463,10 +506,14 @@ class ReminderCheckTest {
 
     private class FakeReminderNotifier : ReminderNotifier {
         val reminders = mutableListOf<Reminder>()
+        var isPermitted = true
 
-        override fun notify(raceId: Int, raceName: String, locksAt: Instant) {
-            reminders += Reminder(raceId, raceName, locksAt)
+        override fun notify(raceId: Int, raceName: String, locksAt: Instant): Boolean {
+            if (isPermitted) reminders += Reminder(raceId, raceName, locksAt)
+            return isPermitted
         }
+
+        override fun clear() = reminders.clear()
     }
 
     private class FakeAuthSession : AuthSession {

@@ -27,7 +27,7 @@ internal sealed interface CalendarUiState {
 internal class CalendarViewModel @Inject constructor(
     private val raceRepository: RaceRepository,
     private val reminderScheduler: ReminderScheduler,
-): ViewModel() {
+) : ViewModel() {
     private val _uiState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 

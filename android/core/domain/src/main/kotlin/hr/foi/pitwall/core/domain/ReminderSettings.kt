@@ -14,7 +14,7 @@ enum class ReminderOffset(val duration: Duration) {
 }
 
 interface ReminderSettingsRepository {
-    suspend fun getSettings(): ReminderSettings
+    suspend fun getSettings(): Result<ReminderSettings>
 
-    suspend fun saveSettings(settings: ReminderSettings)
+    suspend fun saveSettings(settings: ReminderSettings): Result<Unit>
 }

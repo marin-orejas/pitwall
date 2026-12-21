@@ -45,10 +45,14 @@ class SessionViewModel @Inject constructor(
     fun signOut() {
         _uiState.value = SessionUiState.Loading
         viewModelScope.launch {
-            reminderScheduler.cancel()
-            authSession.signOut()
+            endSession()
             _uiState.value = SessionUiState.SignedOut()
         }
+    }
+
+    private suspend fun endSession() {
+        reminderScheduler.reset()
+        authSession.signOut()
     }
 
     private fun loadProfile() {
@@ -57,7 +61,7 @@ class SessionViewModel @Inject constructor(
             userRepository.getMe()
                 .onSuccess { _uiState.value = SessionUiState.SignedIn }
                 .onFailure {
-                    authSession.signOut()
+                    endSession()
                     _uiState.value = SessionUiState.SignedOut(R.string.sign_in_failed)
                 }
         }

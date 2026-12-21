@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -21,21 +22,27 @@ import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 
-internal const val EXTRA_REMINDER_RACE_ID = "hr.foi.pitwall.REMINDER_RACE_ID"
+private const val REMINDER_RACE_ID = "hr.foi.pitwall.REMINDER_RACE_ID"
 private const val CHANNEL_ID = "reminders"
+
+internal fun Bundle.putReminderRaceId(raceId: Int) = putInt(REMINDER_RACE_ID, raceId)
+
+internal fun Bundle.reminderRaceId(): Int? =
+    if (containsKey(REMINDER_RACE_ID)) getInt(REMINDER_RACE_ID) else null
 
 internal class ReminderNotification @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ReminderNotifier {
-    override fun notify(raceId: Int, raceName: String, locksAt: Instant) {
+    private val manager = NotificationManagerCompat.from(context)
+
+    override fun notify(raceId: Int, raceName: String, locksAt: Instant): Boolean {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
-        val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
                 .setName(context.getString(R.string.reminder_channel))
@@ -53,11 +60,14 @@ internal class ReminderNotification @Inject constructor(
                 .setAutoCancel(true)
                 .build(),
         )
+        return true
     }
+
+    override fun clear() = manager.cancelAll()
 
     private fun openPredictionIntent(raceId: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_REMINDER_RACE_ID, raceId)
+            .putExtras(Bundle().apply { putReminderRaceId(raceId) })
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(
             context,
