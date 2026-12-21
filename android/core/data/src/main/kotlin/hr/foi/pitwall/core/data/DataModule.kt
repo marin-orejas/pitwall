@@ -1,17 +1,25 @@
 package hr.foi.pitwall.core.data
 
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import com.google.firebase.auth.FirebaseAuth
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import hr.foi.pitwall.core.domain.AuthSession
 import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.PredictionRepository
 import hr.foi.pitwall.core.domain.RaceRepository
+import hr.foi.pitwall.core.domain.ReminderSettingsRepository
 import hr.foi.pitwall.core.domain.ServerClock
 import hr.foi.pitwall.core.domain.UserRepository
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -37,8 +45,16 @@ interface DataModule {
     @Binds
     fun bindTokenProvider(session: FirebaseAuthSession): TokenProvider
 
+    @Binds
+    fun bindReminderSettingsRepository(repository: DataStoreReminderSettingsRepository): ReminderSettingsRepository
+
     companion object {
         @Provides
         fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+
+        @Provides
+        @Singleton
+        fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+            PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
     }
 }
