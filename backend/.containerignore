@@ -3,6 +3,10 @@
 **/TestResults
 **/.env*
 **/secrets.json
+**/*.p12
+**/*.pfx
+**/*.pem
+**/*.key
 **/appsettings.*.local.json
 PitWall.Tests
 Containerfile
