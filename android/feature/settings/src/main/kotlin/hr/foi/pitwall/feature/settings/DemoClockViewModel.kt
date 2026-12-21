@@ -7,7 +7,6 @@ import hr.foi.pitwall.core.domain.DemoClock
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.ReminderScheduler
-import hr.foi.pitwall.core.domain.ServerClock
 import hr.foi.pitwall.core.domain.SessionType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +37,6 @@ internal sealed interface DemoClockUiState {
 internal class DemoClockViewModel @Inject constructor(
     private val demoClock: DemoClock,
     private val raceRepository: RaceRepository,
-    private val serverClock: ServerClock,
     private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<DemoClockUiState>(DemoClockUiState.Hidden)
@@ -72,7 +70,6 @@ internal class DemoClockViewModel @Inject constructor(
                 _uiState.value = DemoClockUiState.Visible(state.serverTime, hasMoveFailed = true)
                 return@launch
             }
-            serverClock.sync()
             reminderScheduler.reset()
             reminderScheduler.reschedule()
             _uiState.value = DemoClockUiState.Visible(movedTime)

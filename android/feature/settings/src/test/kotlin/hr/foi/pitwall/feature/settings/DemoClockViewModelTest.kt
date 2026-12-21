@@ -7,7 +7,6 @@ import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.ReminderScheduler
-import hr.foi.pitwall.core.domain.ServerClock
 import hr.foi.pitwall.core.domain.SessionType
 import java.io.IOException
 import java.time.Instant
@@ -93,18 +92,6 @@ class DemoClockViewModelTest {
         )
     }
 
-    private class FakeServerClock(private val demoClock: FakeDemoClock) : ServerClock {
-        private var syncedTime = checkNotNull(demoClock.serverTime)
-
-        override suspend fun sync(): Result<Unit> {
-            yield()
-            syncedTime = checkNotNull(demoClock.serverTime)
-            return Result.success(Unit)
-        }
-
-        override fun now(): Instant = syncedTime
-    }
-
     private class FakeReminderScheduler(private val demoClock: FakeDemoClock) : ReminderScheduler {
         var isAlreadySent = true
         var scheduledAt: Instant? = null
@@ -169,9 +156,8 @@ class DemoClockViewModelTest {
     private inner class Fixture {
         val demoClock = FakeDemoClock(initialTime)
         val races = FakeRaceRepository(completed = azerbaijan, upcoming = listOf(singaporeSprint, lasVegas))
-        val serverClock = FakeServerClock(demoClock)
         val scheduler = FakeReminderScheduler(demoClock)
-        val viewModel = DemoClockViewModel(demoClock, races, serverClock, scheduler)
+        val viewModel = DemoClockViewModel(demoClock, races, scheduler)
         val state get() = viewModel.uiState.value
     }
 
@@ -234,16 +220,6 @@ class DemoClockViewModelTest {
             assertEquals(moment.name, target, fixture.demoClock.movedTo)
             assertEquals(moment.name, DemoClockUiState.Visible(target.plusSeconds(1)), fixture.state)
         }
-    }
-
-    @Test
-    fun syncsServerClockWithMovedTime() = runTest {
-        val fixture = refreshedFixture()
-
-        fixture.viewModel.moveTo(DemoMoment.Locked)
-        advanceUntilIdle()
-
-        assertEquals(singaporeTargets.getValue(DemoMoment.Locked).plusSeconds(1), fixture.serverClock.now())
     }
 
     @Test
