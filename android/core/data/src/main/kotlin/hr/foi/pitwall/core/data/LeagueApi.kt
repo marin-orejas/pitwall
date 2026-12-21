@@ -11,10 +11,16 @@ interface LeagueApi {
 
     @POST("api/leagues")
     suspend fun createLeague(@Body league: CreateLeagueRequest): LeagueResponse
+
+    @POST("api/leagues/join")
+    suspend fun joinLeague(@Body request: JoinLeagueRequest): LeagueResponse
 }
 
 @Serializable
 data class CreateLeagueRequest(val name: String)
+
+@Serializable
+data class JoinLeagueRequest(val inviteCode: String)
 
 @Serializable
 data class LeagueResponse(

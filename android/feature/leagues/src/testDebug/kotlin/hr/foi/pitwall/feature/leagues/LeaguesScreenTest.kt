@@ -34,6 +34,9 @@ class LeaguesScreenTest {
         onOpenCreate: () -> Unit = {},
         onCloseCreate: () -> Unit = {},
         onCreate: (String) -> Unit = {},
+        onOpenJoin: () -> Unit = {},
+        onCloseJoin: () -> Unit = {},
+        onJoin: (String) -> Unit = {},
     ) {
         composeRule.setContent {
             LeaguesScreen(
@@ -43,6 +46,9 @@ class LeaguesScreenTest {
                 onOpenCreate = onOpenCreate,
                 onCloseCreate = onCloseCreate,
                 onCreate = onCreate,
+                onOpenJoin = onOpenJoin,
+                onCloseJoin = onCloseJoin,
+                onJoin = onJoin,
             )
         }
     }
@@ -99,6 +105,58 @@ class LeaguesScreenTest {
     fun closesTheFormOnCancel() {
         var closed = false
         setScreen(LeaguesUiState.Success(emptyList(), CreateStatus.Open), onCloseCreate = { closed = true })
+
+        text(R.string.leagues_cancel).performClick()
+
+        assertEquals(true, closed)
+    }
+
+    @Test
+    fun offersToJoinALeague() {
+        var opened = false
+        setScreen(LeaguesUiState.Success(listOf(office)), onOpenJoin = { opened = true })
+
+        text(R.string.leagues_join).performClick()
+
+        assertEquals(true, opened)
+    }
+
+    @Test
+    fun sendsThePastedCodeWithoutLeadingSpaces() {
+        val codes = mutableListOf<String>()
+        setScreen(LeaguesUiState.Success(emptyList(), joinStatus = JoinStatus.Open), onJoin = { codes += it })
+
+        text(R.string.leagues_code).performTextInput("  WXYZ6789")
+        text(R.string.leagues_confirm_join).performClick()
+
+        assertEquals(listOf("WXYZ6789"), codes)
+    }
+
+    @Test
+    fun showsThatTheCodeIsUnknown() {
+        setScreen(LeaguesUiState.Success(emptyList(), joinStatus = JoinStatus.NotFound))
+
+        text(R.string.leagues_code_unknown).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsThatTheUserIsAlreadyAMember() {
+        setScreen(LeaguesUiState.Success(listOf(office), joinStatus = JoinStatus.AlreadyMember))
+
+        text(R.string.leagues_already_member).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsThatJoiningFailed() {
+        setScreen(LeaguesUiState.Success(emptyList(), joinStatus = JoinStatus.Failed))
+
+        text(R.string.leagues_join_failed).assertIsDisplayed()
+    }
+
+    @Test
+    fun closesTheJoinFormOnCancel() {
+        var closed = false
+        setScreen(LeaguesUiState.Success(emptyList(), joinStatus = JoinStatus.Open), onCloseJoin = { closed = true })
 
         text(R.string.leagues_cancel).performClick()
 

@@ -1,6 +1,8 @@
 package hr.foi.pitwall.feature.leagues
 
+import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
+import hr.foi.pitwall.core.domain.LeagueNotFoundException
 import hr.foi.pitwall.core.domain.LeagueRepository
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -41,6 +43,19 @@ class LeaguesViewModelTest {
             createGate?.await()
             createFailure?.let { return Result.failure(it) }
             val league = League(id = 10, name = name, inviteCode = "WXYZ6789")
+            leagues = leagues.map { listOf(league) + it }
+            return Result.success(league)
+        }
+
+        val joinedCodes = mutableListOf<String>()
+        var joinFailure: Exception? = null
+        var joinGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun joinLeague(inviteCode: String): Result<League> {
+            joinedCodes += inviteCode
+            joinGate?.await()
+            joinFailure?.let { return Result.failure(it) }
+            val league = League(id = 20, name = "Obitelj", inviteCode = inviteCode)
             leagues = leagues.map { listOf(league) + it }
             return Result.success(league)
         }
@@ -130,6 +145,76 @@ class LeaguesViewModelTest {
 
         assertEquals(listOf("Faks"), repository.createdNames)
         assertEquals(LeaguesUiState.Success(listOf(office), CreateStatus.Creating), viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsTheJoinedLeagueAndClosesTheForm() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.openJoin()
+
+        viewModel.join("WXYZ6789")
+        advanceUntilIdle()
+
+        val joined = League(20, "Obitelj", "WXYZ6789")
+        assertEquals(LeaguesUiState.Success(listOf(joined, office)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun rejectsABlankCodeWithoutSendingIt() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.openJoin()
+
+        viewModel.join(" ")
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), repository.joinedCodes)
+        assertEquals(LeaguesUiState.Success(listOf(office), joinStatus = JoinStatus.BlankCode), viewModel.uiState.value)
+    }
+
+    private fun assertJoinStatusAfter(failure: Exception, expected: JoinStatus) = runTest {
+        repository.joinFailure = failure
+        val viewModel = loadedViewModel()
+        viewModel.openJoin()
+
+        viewModel.join("WXYZ6789")
+        advanceUntilIdle()
+
+        assertEquals(LeaguesUiState.Success(listOf(office), joinStatus = expected), viewModel.uiState.value)
+    }
+
+    @Test
+    fun reportsAnUnknownCode() = assertJoinStatusAfter(LeagueNotFoundException(), JoinStatus.NotFound)
+
+    @Test
+    fun reportsAnExistingMembership() = assertJoinStatusAfter(AlreadyMemberException(), JoinStatus.AlreadyMember)
+
+    @Test
+    fun reportsThatJoiningFailed() = assertJoinStatusAfter(IOException(), JoinStatus.Failed)
+
+    @Test
+    fun joinsOnlyOnceWhileJoining() = runTest {
+        repository.joinGate = CompletableDeferred()
+        val viewModel = loadedViewModel()
+        viewModel.openJoin()
+        viewModel.join("WXYZ6789")
+        advanceUntilIdle()
+
+        viewModel.join("WXYZ6789")
+        viewModel.closeJoin()
+        advanceUntilIdle()
+
+        assertEquals(listOf("WXYZ6789"), repository.joinedCodes)
+        assertEquals(LeaguesUiState.Success(listOf(office), joinStatus = JoinStatus.Joining), viewModel.uiState.value)
+    }
+
+    @Test
+    fun closesTheJoinForm() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.openJoin()
+
+        viewModel.closeJoin()
+
+        assertEquals(LeaguesUiState.Success(listOf(office)), viewModel.uiState.value)
     }
 
     @Test

@@ -3,7 +3,9 @@ package hr.foi.pitwall.feature.leagues
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
+import hr.foi.pitwall.core.domain.LeagueNotFoundException
 import hr.foi.pitwall.core.domain.LeagueRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,16 @@ internal enum class CreateStatus {
     Failed,
 }
 
+internal enum class JoinStatus {
+    Closed,
+    Open,
+    BlankCode,
+    Joining,
+    NotFound,
+    AlreadyMember,
+    Failed,
+}
+
 internal sealed interface LeaguesUiState {
     data object Loading : LeaguesUiState
 
@@ -27,6 +39,7 @@ internal sealed interface LeaguesUiState {
     data class Success(
         val leagues: List<League>,
         val createStatus: CreateStatus = CreateStatus.Closed,
+        val joinStatus: JoinStatus = JoinStatus.Closed,
     ) : LeaguesUiState
 }
 
@@ -73,10 +86,52 @@ internal class LeaguesViewModel @Inject constructor(
         }
     }
 
+    fun openJoin() = setJoinStatus(JoinStatus.Open)
+
+    fun closeJoin() {
+        val state = _uiState.value
+        if (state is LeaguesUiState.Success && state.joinStatus != JoinStatus.Joining) {
+            setJoinStatus(JoinStatus.Closed)
+        }
+    }
+
+    fun join(inviteCode: String) {
+        val state = _uiState.value
+        if (state !is LeaguesUiState.Success || state.joinStatus == JoinStatus.Joining) {
+            return
+        }
+        if (inviteCode.isBlank()) {
+            setJoinStatus(JoinStatus.BlankCode)
+            return
+        }
+        setJoinStatus(JoinStatus.Joining)
+        viewModelScope.launch {
+            leagueRepository.joinLeague(inviteCode).fold(
+                onSuccess = { load() },
+                onFailure = { error ->
+                    setJoinStatus(
+                        when (error) {
+                            is LeagueNotFoundException -> JoinStatus.NotFound
+                            is AlreadyMemberException -> JoinStatus.AlreadyMember
+                            else -> JoinStatus.Failed
+                        },
+                    )
+                },
+            )
+        }
+    }
+
     private fun setCreateStatus(status: CreateStatus) {
         val state = _uiState.value
         if (state is LeaguesUiState.Success) {
             _uiState.value = state.copy(createStatus = status)
+        }
+    }
+
+    private fun setJoinStatus(status: JoinStatus) {
+        val state = _uiState.value
+        if (state is LeaguesUiState.Success) {
+            _uiState.value = state.copy(joinStatus = status)
         }
     }
 
