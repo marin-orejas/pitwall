@@ -67,6 +67,16 @@ class NetworkDemoClockTest {
     }
 
     @Test
+    fun hasNoTimeWhenTheUserMayNotMoveTheClock() = runTest {
+        server.enqueue(MockResponse.Builder().code(403).build())
+
+        val result = demoClock().getTime()
+
+        assertTrue(result.isSuccess)
+        assertNull(result.getOrThrow())
+    }
+
+    @Test
     fun failsWhenTheServerFails() = runTest {
         server.enqueue(MockResponse.Builder().code(500).build())
 
