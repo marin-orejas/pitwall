@@ -4,6 +4,7 @@ import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
+import hr.foi.pitwall.core.domain.ReminderScheduler
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -48,6 +51,18 @@ class CalendarViewModelTest {
         override suspend fun getRace(id: Int): Result<RaceWeekend> = Result.failure(IOException())
     }
 
+    private class FakeReminderScheduler : ReminderScheduler {
+        var isRescheduled = false
+
+        override fun reschedule() {
+            isRescheduled = true
+        }
+
+        override fun cancel() = Unit
+    }
+
+    private val scheduler = FakeReminderScheduler()
+
     private fun race(id: Int, round: Int, name: String, status: RaceStatus) = RaceSummary(
         id = id,
         round = round,
@@ -63,10 +78,31 @@ class CalendarViewModelTest {
     private val qatar = race(43, 23, "Qatar Grand Prix", RaceStatus.Upcoming)
 
     @Test
+    fun reschedulesTheReminderWhenTheCalendarIsRefreshed() = runTest {
+        val repository = FakeRaceRepository(Result.success(listOf(lasVegas)))
+        val viewModel = CalendarViewModel(repository, scheduler)
+        advanceUntilIdle()
+        scheduler.isRescheduled = false
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertTrue(scheduler.isRescheduled)
+    }
+
+    @Test
+    fun keepsTheReminderWhenTheCalendarCannotBeLoaded() = runTest {
+        CalendarViewModel(FakeRaceRepository(Result.failure(IOException())), scheduler)
+        advanceUntilIdle()
+
+        assertFalse(scheduler.isRescheduled)
+    }
+
+    @Test
     fun showsRacesWithFirstUpcomingAsNext() = runTest {
         val repository = FakeRaceRepository(Result.success(listOf(brazil, lasVegas, qatar)))
 
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
 
         assertEquals(CalendarUiState.Success(listOf(brazil, lasVegas, qatar), lasVegas.id), viewModel.uiState.value)
@@ -77,7 +113,7 @@ class CalendarViewModelTest {
         val completed = listOf(brazil, lasVegas.copy(status = RaceStatus.Completed))
         val repository = FakeRaceRepository(Result.success(completed))
 
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
 
         assertEquals(CalendarUiState.Success(completed, null), viewModel.uiState.value)
@@ -87,7 +123,7 @@ class CalendarViewModelTest {
     fun showsEmptyWhenThereAreNoRaces() = runTest {
         val repository = FakeRaceRepository(Result.success(emptyList()))
 
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
 
         assertEquals(CalendarUiState.Empty, viewModel.uiState.value)
@@ -97,7 +133,7 @@ class CalendarViewModelTest {
     fun showsErrorWhenRacesCannotBeLoaded() = runTest {
         val repository = FakeRaceRepository(Result.failure(IOException()))
 
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
 
         assertEquals(CalendarUiState.Error, viewModel.uiState.value)
@@ -108,7 +144,7 @@ class CalendarViewModelTest {
         val gate = CompletableDeferred<Unit>()
         val repository = FakeRaceRepository(Result.success(listOf(lasVegas)), gate)
 
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         runCurrent()
 
         assertEquals(CalendarUiState.Loading, viewModel.uiState.value)
@@ -120,7 +156,7 @@ class CalendarViewModelTest {
     @Test
     fun showsRacesWhenRetrySucceedsAfterError() = runTest {
         val repository = FakeRaceRepository(Result.failure(IOException()))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         repository.races = Result.success(listOf(brazil, lasVegas))
 
@@ -133,7 +169,7 @@ class CalendarViewModelTest {
     @Test
     fun showsLoadingWhileRetrying() = runTest {
         val repository = FakeRaceRepository(Result.failure(IOException()))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         repository.gate = CompletableDeferred()
 
@@ -146,7 +182,7 @@ class CalendarViewModelTest {
     @Test
     fun showsNewStatusesAndNextRaceAfterRefresh() = runTest {
         val repository = FakeRaceRepository(Result.success(listOf(brazil, lasVegas, qatar)))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         val afterLasVegas = listOf(brazil, lasVegas.copy(status = RaceStatus.Completed), qatar)
         repository.races = Result.success(afterLasVegas)
@@ -160,7 +196,7 @@ class CalendarViewModelTest {
     @Test
     fun keepsLoadedRacesVisibleWhileRefreshing() = runTest {
         val repository = FakeRaceRepository(Result.success(listOf(lasVegas, qatar)))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         val afterLasVegas = listOf(lasVegas.copy(status = RaceStatus.Completed), qatar)
         val gate = CompletableDeferred<Unit>()
@@ -181,7 +217,7 @@ class CalendarViewModelTest {
     fun sendsOneRequestWhenRefreshedDuringFirstLoad() = runTest {
         val gate = CompletableDeferred<Unit>()
         val repository = FakeRaceRepository(Result.success(listOf(lasVegas)), gate)
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
 
         viewModel.refresh()
         runCurrent()
@@ -197,7 +233,7 @@ class CalendarViewModelTest {
     @Test
     fun showsErrorWhenRefreshFails() = runTest {
         val repository = FakeRaceRepository(Result.success(listOf(lasVegas)))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         repository.races = Result.failure(IOException())
 
@@ -210,7 +246,7 @@ class CalendarViewModelTest {
     @Test
     fun showsRacesWhenRefreshSucceedsAfterError() = runTest {
         val repository = FakeRaceRepository(Result.failure(IOException()))
-        val viewModel = CalendarViewModel(repository)
+        val viewModel = CalendarViewModel(repository, scheduler)
         advanceUntilIdle()
         repository.races = Result.success(listOf(brazil, lasVegas))
 

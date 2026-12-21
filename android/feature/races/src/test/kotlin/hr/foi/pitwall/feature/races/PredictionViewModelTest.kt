@@ -8,6 +8,7 @@ import hr.foi.pitwall.core.domain.PredictionResult
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
+import hr.foi.pitwall.core.domain.ReminderScheduler
 import hr.foi.pitwall.core.domain.RuleScore
 import hr.foi.pitwall.core.domain.ScoringRule
 import hr.foi.pitwall.core.domain.ServerClock
@@ -30,6 +31,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -94,6 +97,17 @@ class PredictionViewModelTest {
             .plusMillis(scheduler.currentTime + deviceAsleepFor.inWholeMilliseconds)
     }
 
+    private class FakeReminderScheduler : ReminderScheduler {
+        var isRescheduled = false
+
+        override fun reschedule() {
+            isRescheduled = true
+        }
+
+        override fun cancel() = Unit
+    }
+
+    private val scheduler = FakeReminderScheduler()
     private val raceId = 42
     private val otherRaceId = 43
     private val lasVegasLocksAt = Instant.parse("2026-11-21T04:00:00Z")
@@ -164,7 +178,7 @@ class PredictionViewModelTest {
         FakeServerClock(testScheduler, lasVegasLocksAt.minusMillis(untilLock.inWholeMilliseconds))
 
     private fun TestScope.viewModelWithoutLock(repository: PredictionRepository) =
-        PredictionViewModel(raceId, repository, FakeRaceRepository(weekend(null)), serverClock())
+        PredictionViewModel(raceId, repository, FakeRaceRepository(weekend(null)), serverClock(), scheduler)
 
     private fun TestScope.loadedViewModel(repository: PredictionRepository): PredictionViewModel {
         val viewModel = viewModelWithoutLock(repository)
@@ -177,7 +191,7 @@ class PredictionViewModelTest {
         races: RaceRepository = FakeRaceRepository(weekend(lasVegasLocksAt)),
         clock: ServerClock = serverClock(),
     ): PredictionViewModel {
-        val viewModel = PredictionViewModel(raceId, repository, races, clock)
+        val viewModel = PredictionViewModel(raceId, repository, races, clock, scheduler)
         runCurrent()
         return viewModel
     }
@@ -206,6 +220,30 @@ class PredictionViewModelTest {
 
     private fun PredictionViewModel.canSave(): Boolean? =
         (uiState.value as? PredictionUiState.Success)?.canSave
+
+    @Test
+    fun reschedulesTheReminderWhenThePredictionIsSaved() = runTest {
+        val viewModel = loadedViewModel(emptyRepository())
+        viewModel.pickAll(picks)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(scheduler.isRescheduled)
+    }
+
+    @Test
+    fun keepsTheReminderWhenSavingFails() = runTest {
+        val repository = emptyRepository()
+        repository.saveFailure = IOException()
+        val viewModel = loadedViewModel(repository)
+        viewModel.pickAll(picks)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertFalse(scheduler.isRescheduled)
+    }
 
     @Test
     fun showsLoadingUntilDriversAndPredictionAreLoaded() = runTest {
