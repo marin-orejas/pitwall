@@ -52,6 +52,19 @@ public sealed class DevClockEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ReturnsTheSimulatedTime()
+    {
+        using var demo = InEnvironment("Demo");
+        using var client = demo.CreateClient().Authenticate(TestAuthentication.CreateToken("user-1"));
+        await PostAsync(client, new { utcNow = LasVegasQualifying });
+
+        var response = await GetClockAsync(client);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertJustAfter(LasVegasQualifying, await ReadUtcNowAsync(response));
+    }
+
+    [Fact]
     public async Task AdvancesTheSimulatedTime()
     {
         using var demo = InEnvironment("Demo");
@@ -109,6 +122,17 @@ public sealed class DevClockEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task HidesTheSimulatedTimeWithoutAToken()
+    {
+        using var demo = InEnvironment("Demo");
+        using var client = demo.CreateClient();
+
+        var response = await GetClockAsync(client);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Development")]
@@ -124,11 +148,27 @@ public sealed class DevClockEndpointTests : IDisposable
         Assert.Null(host.Services.GetService<SimulatedTimeProvider>());
     }
 
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Development")]
+    public async Task HasNoSimulatedTimeOutsideDemo(string environment)
+    {
+        using var host = InEnvironment(environment);
+        using var client = host.CreateClient().Authenticate(TestAuthentication.CreateToken("user-1"));
+
+        var response = await GetClockAsync(client);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private WebApplicationFactory<Program> InEnvironment(string environment) =>
         factory.WithTestAuthentication().WithWebHostBuilder(host => host.UseEnvironment(environment));
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, object request) =>
         client.PostAsJsonAsync(Clock, request, TestContext.Current.CancellationToken);
+
+    private static Task<HttpResponseMessage> GetClockAsync(HttpClient client) =>
+        client.GetAsync(Clock, TestContext.Current.CancellationToken);
 
     private static async Task<DateTimeOffset> GetTimeAsync(HttpClient client) =>
         await ReadUtcNowAsync(await client.GetAsync(Time, TestContext.Current.CancellationToken));

@@ -47,6 +47,10 @@ object NetworkModule {
     @Singleton
     fun provideTimeApi(retrofit: Retrofit): TimeApi = retrofit.create()
 
+    @Provides
+    @Singleton
+    fun provideDevClockApi(retrofit: Retrofit): DevClockApi = retrofit.create()
+
     internal fun createRetrofit(baseUrl: String, client: OkHttpClient): Retrofit {
         val json = Json { ignoreUnknownKeys = true }
         return Retrofit.Builder()
