@@ -8,8 +8,14 @@ public static class DevClockEndpoint
     private const int FirstYear = 2000;
     private const int LastYear = 2100;
 
-    public static void MapDevClock(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost("/api/dev/clock", MoveClock).WithTags("DevClock");
+    public static void MapDevClock(this IEndpointRouteBuilder endpoints)
+    {
+        var clock = endpoints.MapGroup("/api/dev/clock").WithTags("DevClock");
+        clock.MapGet("", GetClock);
+        clock.MapPost("", MoveClock);
+    }
+
+    private static ServerTimeResponse GetClock(SimulatedTimeProvider clock) => new(clock.GetUtcNow());
 
     private static Results<Ok<ServerTimeResponse>, ValidationProblem> MoveClock(
         ClockRequest request,
