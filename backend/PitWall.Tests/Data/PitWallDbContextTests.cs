@@ -16,7 +16,7 @@ public class PitWallDbContextTests
     public void ResolvesWithNpgsqlProvider()
     {
         using var factory = new PitWallHostFactory();
-        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
 
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
@@ -27,7 +27,7 @@ public class PitWallDbContextTests
     public void UserFirebaseUidIsUnique()
     {
         using var factory = new PitWallHostFactory();
-        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
         var index = Assert.Single(context.Model.FindEntityType(typeof(User))!.GetIndexes());
@@ -48,7 +48,7 @@ public class PitWallDbContextTests
     public void EntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
     {
         using var factory = new PitWallHostFactory();
-        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
         var entityType = scope.ServiceProvider.GetRequiredService<PitWallDbContext>().Model.FindEntityType(entity)!;
 
         var index = entityType.FindIndex(properties.Select(p => entityType.FindProperty(p)!).ToList());
@@ -63,7 +63,7 @@ public class PitWallDbContextTests
     public void EnumsAreStoredAsText(Type entity, string property)
     {
         using var factory = new PitWallHostFactory();
-        using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
         var type = context.Model.FindEntityType(entity)!.FindProperty(property)!;
