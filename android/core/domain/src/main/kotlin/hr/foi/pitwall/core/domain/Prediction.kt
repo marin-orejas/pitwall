@@ -4,7 +4,10 @@ data class Driver(
     val id: Int,
     val givenName: String,
     val familyName: String,
-)
+) {
+    val fullName: String
+        get() = "$givenName $familyName"
+}
 
 data class Prediction(
     val poleDriverId: Int,
