@@ -10,9 +10,11 @@ namespace PitWall.Tests.Api;
 
 public class PitWallHostFactory : WebApplicationFactory<Program>
 {
+    public const string ConnectionString = "Host=localhost;Database=pitwall_test";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder
-            .UseSetting("ConnectionStrings:PitWall", "Host=localhost;Database=pitwall_test")
+            .UseSetting("ConnectionStrings:PitWall", ConnectionString)
             .ConfigureTestServices(services =>
             {
                 RemoveHostedService<DatabaseMigrator>(services);

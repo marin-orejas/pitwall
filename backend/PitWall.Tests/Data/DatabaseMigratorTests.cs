@@ -41,7 +41,7 @@ public class DatabaseMigratorTests
         var hostedServices = new List<Type?>();
         using var factory = new WebApplicationFactory<Program>();
         using var host = factory.WithWebHostBuilder(builder => builder
-            .UseSetting("ConnectionStrings:PitWall", "Host=localhost;Database=pitwall_test")
+            .UseSetting("ConnectionStrings:PitWall", PitWallHostFactory.ConnectionString)
             .ConfigureTestServices(services =>
             {
                 hostedServices.AddRange(services
