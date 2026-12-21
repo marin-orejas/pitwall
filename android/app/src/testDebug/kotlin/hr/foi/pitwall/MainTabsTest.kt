@@ -24,11 +24,12 @@ class MainTabsTest {
     val composeRule = createComposeRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    private var reminderRaceId by mutableStateOf<Int?>(null)
 
     @Before
     fun setTabs() {
         composeRule.setContent {
-            MainTabs { tab ->
+            MainTabs(reminderRaceId = reminderRaceId) { tab ->
                 var isRaceOpen by rememberSaveable { mutableStateOf(false) }
                 Button(onClick = { isRaceOpen = true }) {
                     Text(text = if (isRaceOpen) "$tab: open" else "$tab: closed")
@@ -53,5 +54,15 @@ class MainTabsTest {
         openTab(R.string.tab_races)
 
         composeRule.onNodeWithText("Races: open").assertIsDisplayed()
+    }
+
+    @Test
+    fun returnsToTheRacesWhenAReminderIsTapped() {
+        openTab(R.string.tab_leagues)
+        composeRule.onNodeWithText("Leagues: closed").assertIsDisplayed()
+
+        reminderRaceId = 42
+
+        composeRule.onNodeWithText("Races: closed").assertIsDisplayed()
     }
 }
