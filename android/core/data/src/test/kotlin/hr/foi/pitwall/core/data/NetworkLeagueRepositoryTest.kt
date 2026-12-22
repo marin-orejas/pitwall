@@ -3,6 +3,8 @@ package hr.foi.pitwall.core.data
 import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
 import hr.foi.pitwall.core.domain.LeagueNotFoundException
+import hr.foi.pitwall.core.domain.LeagueStandings
+import hr.foi.pitwall.core.domain.Standing
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -109,6 +111,42 @@ class NetworkLeagueRepositoryTest {
         enqueue(429, "")
 
         val result = repository().joinLeague("ABCD2345")
+
+        assertTrue(result.exceptionOrNull() is HttpException)
+    }
+
+    @Test
+    fun returnsTheStandings() = runTest {
+        enqueue(
+            200,
+            """
+            {"leagueName":"Ured","hasScores":true,"standings":[
+              {"userId":7,"displayName":"Ana","position":1,"points":25,"isCurrentUser":false},
+              {"userId":4,"displayName":null,"position":2,"points":8,"isCurrentUser":true}]}
+            """,
+        )
+
+        val result = repository().getStandings(3)
+
+        assertEquals("/api/leagues/3/standings", server.takeRequest().url.encodedPath)
+        assertEquals(
+            LeagueStandings(
+                leagueName = "Ured",
+                hasScores = true,
+                standings = listOf(
+                    Standing(userId = 7, displayName = "Ana", position = 1, points = 25, isCurrentUser = false),
+                    Standing(userId = 4, displayName = null, position = 2, points = 8, isCurrentUser = true),
+                ),
+            ),
+            result.getOrThrow(),
+        )
+    }
+
+    @Test
+    fun failsToReturnTheStandingsOfAnotherLeague() = runTest {
+        enqueue(403, """{"status":403}""")
+
+        val result = repository().getStandings(3)
 
         assertTrue(result.exceptionOrNull() is HttpException)
     }

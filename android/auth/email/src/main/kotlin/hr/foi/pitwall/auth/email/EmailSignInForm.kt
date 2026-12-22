@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,6 +40,7 @@ internal fun EmailSignInRoute(
         state = uiState,
         onEmailChange = viewModel::onEmailChange,
         onPasswordChange = viewModel::onPasswordChange,
+        onNameChange = viewModel::onNameChange,
         onSignIn = viewModel::signIn,
         onRegister = viewModel::register,
         modifier = modifier,
@@ -50,6 +52,7 @@ internal fun EmailSignInForm(
     state: EmailSignInUiState,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onNameChange: (String) -> Unit,
     onSignIn: () -> Unit,
     onRegister: () -> Unit,
     modifier: Modifier = Modifier,
@@ -76,6 +79,20 @@ internal fun EmailSignInForm(
             enabled = !state.isLoading,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = state.name,
+            onValueChange = onNameChange,
+            label = { Text(stringResource(R.string.email_auth_name_label)) },
+            isError = state.nameError != null,
+            supportingText = { Text(stringResource(state.nameError ?: R.string.email_auth_name_hint)) },
+            singleLine = true,
+            enabled = !state.isLoading,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Done,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         if (state.errorMessage != null) {
@@ -105,6 +122,7 @@ private fun EmailSignInFormPreview() {
             ),
             onEmailChange = {},
             onPasswordChange = {},
+            onNameChange = {},
             onSignIn = {},
             onRegister = {},
         )

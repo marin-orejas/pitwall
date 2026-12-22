@@ -29,7 +29,7 @@ class EmailSignInViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private data class Call(val action: String, val email: String, val password: String)
+    private data class Call(val action: String, val email: String, val password: String, val name: String? = null)
 
     private class FakeEmailAuthClient(
         private val result: EmailAuthResult,
@@ -43,29 +43,35 @@ class EmailSignInViewModelTest {
             return result
         }
 
-        override suspend fun register(email: String, password: String): EmailAuthResult {
-            calls += Call("register", email, password)
+        override suspend fun register(name: String, email: String, password: String): EmailAuthResult {
+            calls += Call("register", email, password, name)
             gate?.await()
             return result
         }
     }
 
-    private fun viewModelWith(client: EmailAuthClient, email: String, password: String): EmailSignInViewModel {
+    private fun viewModelWith(
+        client: EmailAuthClient,
+        email: String,
+        password: String,
+        name: String = "",
+    ): EmailSignInViewModel {
         val viewModel = EmailSignInViewModel(client)
         viewModel.onEmailChange(email)
         viewModel.onPasswordChange(password)
+        viewModel.onNameChange(name)
         return viewModel
     }
 
     @Test
     fun registersNewAccountAndReportsSignIn() = runTest {
         val client = FakeEmailAuthClient(EmailAuthResult.Success)
-        val viewModel = viewModelWith(client, " nova@example.com ", "tajna123")
+        val viewModel = viewModelWith(client, " nova@example.com ", "tajna123", name = " Nova ")
 
         viewModel.register()
         advanceUntilIdle()
 
-        assertEquals(listOf(Call("register", "nova@example.com", "tajna123")), client.calls)
+        assertEquals(listOf(Call("register", "nova@example.com", "tajna123", "Nova")), client.calls)
         val state = viewModel.uiState.value
         assertTrue(state.signedIn)
         assertFalse(state.isLoading)
@@ -119,7 +125,7 @@ class EmailSignInViewModelTest {
     @Test
     fun showsErrorWhenAccountExists() = runTest {
         val client = FakeEmailAuthClient(EmailAuthResult.EmailAlreadyInUse)
-        val viewModel = viewModelWith(client, "ana@example.com", "tajna123")
+        val viewModel = viewModelWith(client, "ana@example.com", "tajna123", name = "Ana")
 
         viewModel.register()
         advanceUntilIdle()
@@ -158,6 +164,40 @@ class EmailSignInViewModelTest {
         assertNull(state.emailError)
         assertFalse(state.signedIn)
         assertTrue(client.calls.isEmpty())
+    }
+
+    @Test
+    fun rejectsRegistrationWithBlankNameWithoutRequest() = runTest {
+        val client = FakeEmailAuthClient(EmailAuthResult.Success)
+        val viewModel = viewModelWith(client, "nova@example.com", "tajna123", name = "  ")
+
+        viewModel.register()
+        advanceUntilIdle()
+
+        assertEquals(R.string.email_auth_name_blank, viewModel.uiState.value.nameError)
+        assertTrue(client.calls.isEmpty())
+    }
+
+    @Test
+    fun clearsTheNameErrorWhenTheNameChanges() = runTest {
+        val viewModel = viewModelWith(FakeEmailAuthClient(EmailAuthResult.Success), "nova@example.com", "tajna123")
+        viewModel.register()
+
+        viewModel.onNameChange("Nova")
+
+        assertNull(viewModel.uiState.value.nameError)
+    }
+
+    @Test
+    fun keepsAtMost50CharactersOfTheName() = runTest {
+        val viewModel = viewModelWith(
+            FakeEmailAuthClient(EmailAuthResult.Success),
+            "nova@example.com",
+            "tajna123",
+            name = "a".repeat(51),
+        )
+
+        assertEquals("a".repeat(50), viewModel.uiState.value.name)
     }
 
     @Test
@@ -208,7 +248,7 @@ class EmailSignInViewModelTest {
     @Test
     fun showsPasswordErrorWhenPasswordIsWeak() = runTest {
         val client = FakeEmailAuthClient(EmailAuthResult.WeakPassword)
-        val viewModel = viewModelWith(client, "nova@example.com", "aaaaaa")
+        val viewModel = viewModelWith(client, "nova@example.com", "aaaaaa", name = "Nova")
 
         viewModel.register()
         advanceUntilIdle()

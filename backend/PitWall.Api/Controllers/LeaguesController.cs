@@ -58,5 +58,26 @@ public class LeaguesController(LeagueService leagueService, UserService userServ
         };
     }
 
+    [HttpGet("{id:int}/standings")]
+    public async Task<ActionResult<LeagueStandingsResponse>> GetStandings(int id, CancellationToken cancellationToken)
+    {
+        var user = await userService.GetOrCreateAsync(User, cancellationToken);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var league = await leagueService.GetStandingsAsync(user.Id, id, cancellationToken);
+        if (league is null)
+        {
+            return Forbid();
+        }
+
+        var standings = league.Standings
+            .Select(s => new StandingResponse(s.UserId, s.DisplayName, s.Position, s.Points, s.IsCurrentUser))
+            .ToList();
+        return new LeagueStandingsResponse(league.LeagueName, league.HasScores, standings);
+    }
+
     private static LeagueResponse ToResponse(LeagueSummary league) => new(league.Id, league.Name, league.InviteCode);
 }

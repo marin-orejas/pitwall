@@ -4,6 +4,7 @@ import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
 import hr.foi.pitwall.core.domain.LeagueNotFoundException
 import hr.foi.pitwall.core.domain.LeagueRepository
+import hr.foi.pitwall.core.domain.LeagueStandings
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +60,8 @@ class LeaguesViewModelTest {
             leagues = leagues.map { listOf(league) + it }
             return Result.success(league)
         }
+
+        override suspend fun getStandings(leagueId: Int): Result<LeagueStandings> = error("Not used")
     }
 
     private val office = League(1, "Ured", "ABCD2345")

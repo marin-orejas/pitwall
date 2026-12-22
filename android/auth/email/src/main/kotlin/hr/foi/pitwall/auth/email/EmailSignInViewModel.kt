@@ -14,8 +14,10 @@ import javax.inject.Inject
 internal data class EmailSignInUiState(
     val email: String = "",
     val password: String = "",
+    val name: String = "",
     @StringRes val emailError: Int? = null,
     @StringRes val passwordError: Int? = null,
+    @StringRes val nameError: Int? = null,
     @StringRes val errorMessage: Int? = null,
     val isLoading: Boolean = false,
     val signedIn: Boolean = false,
@@ -36,22 +38,36 @@ internal class EmailSignInViewModel @Inject constructor(
         _uiState.update { it.copy(password = password, passwordError = null) }
     }
 
-    fun signIn() = submit(client::signIn)
+    fun onNameChange(name: String) {
+        _uiState.update { it.copy(name = name.take(NAME_MAX_LENGTH), nameError = null) }
+    }
 
-    fun register() = submit(client::register)
+    fun signIn() = submit(nameError = null, request = client::signIn)
+
+    fun register() {
+        val name = _uiState.value.name.trim()
+        submit(nameError = if (name.isEmpty()) R.string.email_auth_name_blank else null) { email, password ->
+            client.register(name, email, password)
+        }
+    }
 
     fun onSignedInHandled() {
         _uiState.update { it.copy(signedIn = false) }
     }
 
-    private fun submit(request: suspend (email: String, password: String) -> EmailAuthResult) {
+    private fun submit(
+        @StringRes nameError: Int?,
+        request: suspend (email: String, password: String) -> EmailAuthResult,
+    ) {
         val state = _uiState.value
         if (state.isLoading) return
         val email = state.email.trim()
         val emailError = if (EMAIL_PATTERN.matches(email)) null else R.string.email_auth_invalid_email
         val passwordError = if (state.password.length >= MIN_PASSWORD_LENGTH) null else R.string.email_auth_password_too_short
-        _uiState.update { it.copy(emailError = emailError, passwordError = passwordError, errorMessage = null) }
-        if (emailError != null || passwordError != null) return
+        _uiState.update {
+            it.copy(emailError = emailError, passwordError = passwordError, nameError = nameError, errorMessage = null)
+        }
+        if (emailError != null || passwordError != null || nameError != null) return
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
@@ -74,5 +90,6 @@ internal class EmailSignInViewModel @Inject constructor(
     private companion object {
         val EMAIL_PATTERN = Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""")
         const val MIN_PASSWORD_LENGTH = 6
+        const val NAME_MAX_LENGTH = 50
     }
 }

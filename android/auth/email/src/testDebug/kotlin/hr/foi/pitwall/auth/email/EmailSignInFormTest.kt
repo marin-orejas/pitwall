@@ -25,6 +25,7 @@ class EmailSignInFormTest {
                 state = state,
                 onEmailChange = {},
                 onPasswordChange = {},
+                onNameChange = {},
                 onSignIn = onSignIn,
                 onRegister = onRegister,
             )
@@ -37,11 +38,13 @@ class EmailSignInFormTest {
             EmailSignInUiState(
                 emailError = R.string.email_auth_invalid_email,
                 passwordError = R.string.email_auth_password_too_short,
+                nameError = R.string.email_auth_name_blank,
             ),
         )
 
         composeRule.onNodeWithText(context.getString(R.string.email_auth_invalid_email)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.email_auth_password_too_short)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.email_auth_name_blank)).assertIsDisplayed()
     }
 
     @Test

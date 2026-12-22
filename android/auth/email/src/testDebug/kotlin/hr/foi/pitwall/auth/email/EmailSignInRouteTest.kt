@@ -21,7 +21,7 @@ class EmailSignInRouteTest {
     private class FakeEmailAuthClient(private val result: EmailAuthResult) : EmailAuthClient {
         override suspend fun signIn(email: String, password: String): EmailAuthResult = result
 
-        override suspend fun register(email: String, password: String): EmailAuthResult = result
+        override suspend fun register(name: String, email: String, password: String): EmailAuthResult = result
     }
 
     private fun signInWith(result: EmailAuthResult): Int {

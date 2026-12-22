@@ -6,6 +6,8 @@ interface LeagueRepository {
     suspend fun createLeague(name: String): Result<League>
 
     suspend fun joinLeague(inviteCode: String): Result<League>
+
+    suspend fun getStandings(leagueId: Int): Result<LeagueStandings>
 }
 
 class LeagueNotFoundException : Exception()

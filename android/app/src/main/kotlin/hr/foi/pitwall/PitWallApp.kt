@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.auth.AuthProvider
 import hr.foi.pitwall.core.ui.LoadingIndicator
 import hr.foi.pitwall.feature.leagues.LeaguesRoute
+import hr.foi.pitwall.feature.leagues.StandingsRoute
 import hr.foi.pitwall.feature.races.CalendarRoute
 import hr.foi.pitwall.feature.races.PredictionRoute
 import hr.foi.pitwall.feature.races.RaceDetailRoute
@@ -47,7 +48,7 @@ fun PitWallApp(
         is SessionUiState.SignedIn -> MainTabs(modifier = modifier) { tab ->
             when (tab) {
                 MainTab.Races -> RacesNavigation()
-                MainTab.Leagues -> LeaguesRoute()
+                MainTab.Leagues -> LeaguesNavigation()
             }
         }
     }
@@ -80,6 +81,18 @@ internal fun MainTabs(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LeaguesNavigation(modifier: Modifier = Modifier) {
+    var selectedLeagueId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val leagueId = selectedLeagueId
+    if (leagueId == null) {
+        LeaguesRoute(onLeagueClick = { selectedLeagueId = it }, modifier = modifier)
+    } else {
+        BackHandler { selectedLeagueId = null }
+        StandingsRoute(leagueId = leagueId, onBack = { selectedLeagueId = null }, modifier = modifier)
     }
 }
 

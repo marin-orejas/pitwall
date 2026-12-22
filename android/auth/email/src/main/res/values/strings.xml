@@ -2,6 +2,9 @@
 <resources>
     <string name="email_auth_email_label">E-mail</string>
     <string name="email_auth_password_label">Lozinka</string>
+    <string name="email_auth_name_label">Ime</string>
+    <string name="email_auth_name_hint">Samo za registraciju. Vide ga članovi tvojih liga.</string>
+    <string name="email_auth_name_blank">Upiši ime.</string>
     <string name="email_auth_sign_in">Prijavi se</string>
     <string name="email_auth_register">Registriraj se</string>
     <string name="email_auth_invalid_email">Unesi ispravnu e-mail adresu.</string>

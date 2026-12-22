@@ -18,14 +18,23 @@ public class UserService(UserRepository users, TimeProvider timeProvider)
             {
                 FirebaseUid = firebaseUid,
                 Email = email?.Length <= User.EmailMaxLength ? email : null,
-                DisplayName = displayName?.Length > User.DisplayNameMaxLength
-                    ? displayName[..User.DisplayNameMaxLength]
-                    : displayName,
+                DisplayName = CleanDisplayName(displayName),
                 CreatedAt = timeProvider.GetUtcNow(),
             };
             await users.AddAsync(user, cancellationToken);
         }
 
         return new UserProfile(user.Id, user.Email, user.DisplayName, user.CreatedAt);
+    }
+
+    private static string? CleanDisplayName(string? displayName)
+    {
+        var name = string.Concat((displayName ?? string.Empty).Where(c => !char.IsControl(c))).Trim();
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        return name.Length > User.DisplayNameMaxLength ? name[..User.DisplayNameMaxLength] : name;
     }
 }
