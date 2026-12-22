@@ -103,15 +103,7 @@ public class CalendarRepository(PitWallDbContext db, TimeProvider timeProvider)
             }
             else
             {
-                driver = new Driver
-                {
-                    JolpicaId = scheduled.JolpicaId,
-                    PermanentNumber = scheduled.PermanentNumber,
-                    Code = scheduled.Code,
-                    GivenName = scheduled.GivenName,
-                    FamilyName = scheduled.FamilyName,
-                    Nationality = scheduled.Nationality,
-                };
+                driver = scheduled.ToDriver();
                 db.Drivers.Add(driver);
                 existing.Add(driver.JolpicaId, driver);
             }

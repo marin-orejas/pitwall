@@ -21,6 +21,7 @@ public static class DataServiceCollectionExtensions
                 options.UseNpgsql(GetConnectionString(provider.GetRequiredService<IConfiguration>())))
             .AddScoped<UserRepository>()
             .AddScoped<CalendarRepository>()
+            .AddScoped<ResultsRepository>()
             .AddScoped<RaceRepository>()
             .AddScoped<DriverRepository>()
             .AddScoped<PredictionRepository>()

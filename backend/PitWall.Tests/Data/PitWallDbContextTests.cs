@@ -38,6 +38,7 @@ public class PitWallDbContextTests
     [Theory]
     [InlineData(typeof(Race), new[] { nameof(Race.Season), nameof(Race.CircuitId) })]
     [InlineData(typeof(Session), new[] { nameof(Session.RaceId), nameof(Session.Type) })]
+    [InlineData(typeof(RaceResult), new[] { nameof(RaceResult.RaceId), nameof(RaceResult.DriverId) })]
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
     [InlineData(typeof(Prediction), new[] { nameof(Prediction.UserId), nameof(Prediction.RaceId) })]
     [InlineData(typeof(League), new[] { nameof(League.InviteCode) })]

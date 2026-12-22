@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PitWall.Data.Races;
 
 namespace PitWall.Tests.Business;
@@ -8,6 +9,9 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
     private volatile IReadOnlyList<SeasonDriver> drivers = [];
     private volatile Exception? racesError;
     private volatile Exception? driversError;
+    private volatile PublishedResults? results;
+    private volatile Exception? resultsError;
+    private readonly ConcurrentQueue<(int Season, int Round, string CircuitId)> resultsRequests = new();
 
     public IReadOnlyList<ScheduledRace> Races { get => races; set => races = value; }
 
@@ -17,7 +21,17 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
 
     public Exception? DriversError { get => driversError; set => driversError = value; }
 
+    public PublishedResults? Results { get => results; set => results = value; }
+
+    public Exception? ResultsError { get => resultsError; set => resultsError = value; }
+
     public EventCounter RacesCalls { get; } = new();
+
+    public EventCounter ResultsCalls { get; } = new();
+
+    public IReadOnlyList<(int Season, int Round, string CircuitId)> ResultsRequests => [.. resultsRequests];
+
+    public Action? OnResultsRequested { get; set; }
 
     public Task<IReadOnlyList<ScheduledRace>> GetRacesAsync(CancellationToken cancellationToken)
     {
@@ -34,5 +48,17 @@ public sealed class FakeRaceDataProvider : IRaceDataProvider
         return error is null
             ? Task.FromResult(Drivers)
             : Task.FromException<IReadOnlyList<SeasonDriver>>(error);
+    }
+
+    public Task<PublishedResults?> GetResultsAsync(int season, int round, string circuitId, CancellationToken cancellationToken)
+    {
+        var published = Results;
+        var error = ResultsError;
+        resultsRequests.Enqueue((season, round, circuitId));
+        OnResultsRequested?.Invoke();
+        ResultsCalls.Increment();
+        return error is null
+            ? Task.FromResult(published)
+            : Task.FromException<PublishedResults?>(error);
     }
 }

@@ -11,6 +11,8 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<RaceResult> RaceResults => Set<RaceResult>();
+
     public DbSet<Driver> Drivers => Set<Driver>();
 
     public DbSet<Prediction> Predictions => Set<Prediction>();
@@ -30,6 +32,16 @@ public class PitWallDbContext(DbContextOptions<PitWallDbContext> options) : DbCo
             race.Property(r => r.Locality).HasMaxLength(Race.NameMaxLength);
             race.Property(r => r.Country).HasMaxLength(Race.NameMaxLength);
             race.HasMany(r => r.Sessions).WithOne().HasForeignKey(s => s.RaceId).OnDelete(DeleteBehavior.Cascade);
+            race.HasMany(r => r.Results).WithOne().HasForeignKey(r => r.RaceId).OnDelete(DeleteBehavior.Cascade);
+            race.HasOne(r => r.PoleDriver).WithMany().HasForeignKey(r => r.PoleDriverId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RaceResult>(result =>
+        {
+            result.HasIndex(r => new { r.RaceId, r.DriverId }).IsUnique();
+            result.Property(r => r.PositionText).HasMaxLength(RaceResult.PositionTextMaxLength);
+            result.Property(r => r.Status).HasMaxLength(RaceResult.StatusMaxLength);
+            result.HasOne(r => r.Driver).WithMany().HasForeignKey(r => r.DriverId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Session>(session =>
