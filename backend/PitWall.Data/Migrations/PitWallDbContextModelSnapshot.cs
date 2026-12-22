@@ -167,6 +167,33 @@ namespace PitWall.Data.Migrations
                     b.ToTable("Predictions");
                 });
 
+            modelBuilder.Entity("PitWall.Data.Entities.PredictionScore", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PredictionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Rule")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PredictionId", "Rule")
+                        .IsUnique();
+
+                    b.ToTable("PredictionScores");
+                });
+
             modelBuilder.Entity("PitWall.Data.Entities.Race", b =>
                 {
                     b.Property<int>("Id")
@@ -356,7 +383,7 @@ namespace PitWall.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("PitWall.Data.Entities.Race", null)
+                    b.HasOne("PitWall.Data.Entities.Race", "Race")
                         .WithMany()
                         .HasForeignKey("RaceId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -377,6 +404,17 @@ namespace PitWall.Data.Migrations
                     b.HasOne("PitWall.Data.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Race");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.PredictionScore", b =>
+                {
+                    b.HasOne("PitWall.Data.Entities.Prediction", null)
+                        .WithMany("Scores")
+                        .HasForeignKey("PredictionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -420,6 +458,11 @@ namespace PitWall.Data.Migrations
             modelBuilder.Entity("PitWall.Data.Entities.League", b =>
                 {
                     b.Navigation("Memberships");
+                });
+
+            modelBuilder.Entity("PitWall.Data.Entities.Prediction", b =>
+                {
+                    b.Navigation("Scores");
                 });
 
             modelBuilder.Entity("PitWall.Data.Entities.Race", b =>

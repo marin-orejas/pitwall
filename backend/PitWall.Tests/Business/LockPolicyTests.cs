@@ -89,6 +89,26 @@ public class LockPolicyTests
         Assert.False(policy.IsLocked(NewRace()));
     }
 
+    [Fact]
+    public void RaceWithResultsIsLockedWithoutSessionTimes()
+    {
+        var policy = PolicyAt(VegasRaceStart);
+        var race = NewRace();
+        race.PoleDriverId = 1;
+
+        Assert.True(policy.IsLocked(race));
+    }
+
+    [Fact]
+    public void RaceWithResultsStaysLockedWhenTheClockMovesBackBeforeMainQualifying()
+    {
+        var policy = PolicyAt(VegasQualifyingStart.AddDays(-1));
+        var race = LasVegas();
+        race.PoleDriverId = 1;
+
+        Assert.True(policy.IsLocked(race));
+    }
+
     private static LockPolicy PolicyAt(DateTimeOffset now) => new(new FakeTimeProvider(now));
 
     private static Race LasVegas() =>

@@ -8,6 +8,8 @@ public class Prediction
 
     public int RaceId { get; set; }
 
+    public Race? Race { get; set; }
+
     public int PoleDriverId { get; set; }
 
     public int FirstDriverId { get; set; }
@@ -17,4 +19,6 @@ public class Prediction
     public int ThirdDriverId { get; set; }
 
     public int FastestLapDriverId { get; set; }
+
+    public List<PredictionScore> Scores { get; set; } = [];
 }

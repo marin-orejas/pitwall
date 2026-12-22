@@ -8,8 +8,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using PitWall.Business.Races;
+using PitWall.Business.Scoring;
 using PitWall.Data;
 using PitWall.Data.Entities;
+using PitWall.Data.Predictions;
 using PitWall.Data.Races;
 
 namespace PitWall.Tests.Business;
@@ -66,6 +68,14 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         collection.AddScoped<ResultsRepository>();
         collection.AddScoped<ResultsSyncService>();
         collection.AddSingleton<ILogger<ResultsSyncService>>(NullLogger<ResultsSyncService>.Instance);
+        collection.AddScoped<ScoreRepository>();
+        collection.AddScoped<ScoringService>();
+        collection.AddSingleton<ILogger<ScoringService>>(NullLogger<ScoringService>.Instance);
+        collection.AddSingleton<IScoringRule, PoleRule>();
+        collection.AddSingleton<IScoringRule, PodiumPositionRule>();
+        collection.AddSingleton<IScoringRule, PodiumDriverRule>();
+        collection.AddSingleton<IScoringRule, FullPodiumRule>();
+        collection.AddSingleton<IScoringRule, FastestLapRule>();
         collection.AddSingleton<IRaceDataProvider>(provider);
         services = collection.BuildServiceProvider();
         using (var db = NewContext())
@@ -354,6 +364,91 @@ public sealed class RaceSyncJobTests : IAsyncDisposable
         Assert.Equal(1, logger.Errors.Count);
         Assert.Equal("norris", await ReadPoleAsync("losail"));
     }
+
+    [Fact]
+    public async Task ScoresPredictionInTheSameCheckThatSavesTheResults()
+    {
+        await AddLasVegasPredictionAsync();
+        provider.Races = [LasVegas];
+        provider.Results = NorrisWins;
+
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await saves.Count.WaitForAsync(3);
+        await StopJobAsync();
+
+        Assert.Equal([3, 5, 0, 0, 2], await ReadPointsAsync());
+    }
+
+    [Fact]
+    public async Task LogsErrorAndScoresAgainAtTheNextCheckWhenScoringFails()
+    {
+        await AddLasVegasPredictionAsync();
+        provider.Races = [LasVegas];
+        provider.Results = NorrisWins;
+        await using var db = NewContext();
+        await db.Database.ExecuteSqlAsync(
+            $"ALTER TABLE PredictionScores RENAME TO UnavailableScores", TestContext.Current.CancellationToken);
+        await job.StartAsync(TestContext.Current.CancellationToken);
+        await logger.Errors.WaitForAsync(1);
+        await db.Database.ExecuteSqlAsync(
+            $"ALTER TABLE UnavailableScores RENAME TO PredictionScores", TestContext.Current.CancellationToken);
+
+        clock.Advance(RaceSyncJob.CheckInterval);
+        await saves.Count.WaitForAsync(3);
+        await StopJobAsync();
+
+        Assert.IsType<SqliteException>(Assert.Single(logger.Entries).Exception);
+        Assert.Equal([3, 5, 0, 0, 2], await ReadPointsAsync());
+    }
+
+    private async Task<IEnumerable<int>> ReadPointsAsync()
+    {
+        await using var db = NewContext();
+        var scores = await db.PredictionScores.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        return scores.OrderBy(s => s.Rule).Select(s => s.Points);
+    }
+
+    private async Task AddLasVegasPredictionAsync()
+    {
+        var norris = NewDriver("norris");
+        var verstappen = NewDriver("max_verstappen");
+        var piastri = NewDriver("piastri");
+        var user = new User { FirebaseUid = "ana", CreatedAt = Utc(2026, 3, 1, 12, 0) };
+        var race = new Race
+        {
+            Season = LasVegas.Season,
+            CircuitId = LasVegas.CircuitId,
+            Round = LasVegas.Round,
+            Name = LasVegas.Name,
+            CircuitName = LasVegas.CircuitName,
+            Locality = LasVegas.Locality,
+            Country = LasVegas.Country,
+        };
+        await using var db = NewContext();
+        db.AddRange(norris, verstappen, piastri, user, race);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.Predictions.Add(new Prediction
+        {
+            UserId = user.Id,
+            RaceId = race.Id,
+            PoleDriverId = norris.Id,
+            FirstDriverId = norris.Id,
+            SecondDriverId = verstappen.Id,
+            ThirdDriverId = piastri.Id,
+            FastestLapDriverId = norris.Id,
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static Driver NewDriver(string jolpicaId) =>
+        new()
+        {
+            JolpicaId = jolpicaId,
+            GivenName = jolpicaId,
+            FamilyName = jolpicaId,
+            Nationality = "Test",
+            IsActive = true,
+        };
 
     private void MoveToCheckAfter(TimeSpan elapsed)
     {

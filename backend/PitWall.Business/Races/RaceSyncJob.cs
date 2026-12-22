@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PitWall.Business.Scoring;
 using PitWall.Data.Entities;
 
 namespace PitWall.Business.Races;
@@ -28,6 +29,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
             }
 
             await SyncResultsAsync(now, stoppingToken);
+            await ScorePredictionsAsync(stoppingToken);
         }
         while (await WaitForNextCheckAsync(timer, stoppingToken));
     }
@@ -69,6 +71,19 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
         }
     }
 
+    private async Task ScorePredictionsAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ScoringService>().ScoreAsync(stoppingToken);
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            LogScoringFailed(logger, exception);
+        }
+    }
+
     private static async Task<bool> WaitForNextCheckAsync(PeriodicTimer timer, CancellationToken stoppingToken)
     {
         try
@@ -86,4 +101,7 @@ public partial class RaceSyncJob(IServiceScopeFactory scopes, TimeProvider timeP
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Results sync of race {Season}/{Round} failed; the same race is tried again after the retry interval")]
     private static partial void LogResultsSyncFailed(ILogger logger, int? season, int? round, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scoring failed; it is tried again at the next check")]
+    private static partial void LogScoringFailed(ILogger logger, Exception exception);
 }

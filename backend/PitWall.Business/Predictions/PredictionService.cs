@@ -19,14 +19,7 @@ public class PredictionService(
     public async Task<PredictionPicks?> GetAsync(int userId, int raceId, CancellationToken cancellationToken)
     {
         var prediction = await predictions.FindAsync(userId, raceId, cancellationToken);
-        return prediction is null
-            ? null
-            : new PredictionPicks(
-                prediction.PoleDriverId,
-                prediction.FirstDriverId,
-                prediction.SecondDriverId,
-                prediction.ThirdDriverId,
-                prediction.FastestLapDriverId);
+        return prediction is null ? null : PredictionPicks.From(prediction);
     }
 
     public async Task<SavePredictionResult> SaveAsync(

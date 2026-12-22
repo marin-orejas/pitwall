@@ -41,6 +41,7 @@ public class PitWallDbContextTests
     [InlineData(typeof(RaceResult), new[] { nameof(RaceResult.RaceId), nameof(RaceResult.DriverId) })]
     [InlineData(typeof(Driver), new[] { nameof(Driver.JolpicaId) })]
     [InlineData(typeof(Prediction), new[] { nameof(Prediction.UserId), nameof(Prediction.RaceId) })]
+    [InlineData(typeof(PredictionScore), new[] { nameof(PredictionScore.PredictionId), nameof(PredictionScore.Rule) })]
     [InlineData(typeof(League), new[] { nameof(League.InviteCode) })]
     [InlineData(typeof(Membership), new[] { nameof(Membership.LeagueId), nameof(Membership.UserId) })]
     public void EntitiesHaveUniqueNaturalKeys(Type entity, string[] properties)
@@ -55,14 +56,16 @@ public class PitWallDbContextTests
         Assert.True(index.IsUnique);
     }
 
-    [Fact]
-    public void SessionTypeIsStoredAsText()
+    [Theory]
+    [InlineData(typeof(Session), nameof(Session.Type))]
+    [InlineData(typeof(PredictionScore), nameof(PredictionScore.Rule))]
+    public void EnumsAreStoredAsText(Type entity, string property)
     {
         using var factory = new PitWallHostFactory();
         using var scope = WithConnectionString(factory, "Host=localhost;Database=pitwall_test").Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
 
-        var type = context.Model.FindEntityType(typeof(Session))!.FindProperty(nameof(Session.Type))!;
+        var type = context.Model.FindEntityType(entity)!.FindProperty(property)!;
 
         Assert.Equal(typeof(string), type.GetProviderClrType());
     }

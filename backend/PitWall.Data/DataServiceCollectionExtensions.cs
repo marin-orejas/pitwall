@@ -25,6 +25,7 @@ public static class DataServiceCollectionExtensions
             .AddScoped<RaceRepository>()
             .AddScoped<DriverRepository>()
             .AddScoped<PredictionRepository>()
+            .AddScoped<ScoreRepository>()
             .AddScoped<LeagueRepository>();
 
         services.AddOptions<JolpicaOptions>()

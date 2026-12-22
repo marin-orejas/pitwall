@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PitWall.Business.Leagues;
 using PitWall.Business.Predictions;
 using PitWall.Business.Races;
+using PitWall.Business.Scoring;
 using PitWall.Business.Users;
 
 namespace PitWall.Business;
@@ -16,6 +17,12 @@ public static class BusinessServiceCollectionExtensions
             .AddScoped<RaceService>()
             .AddScoped<LockPolicy>()
             .AddScoped<PredictionService>()
+            .AddScoped<ScoringService>()
+            .AddScoped<IScoringRule, PoleRule>()
+            .AddScoped<IScoringRule, PodiumPositionRule>()
+            .AddScoped<IScoringRule, PodiumDriverRule>()
+            .AddScoped<IScoringRule, FullPodiumRule>()
+            .AddScoped<IScoringRule, FastestLapRule>()
             .AddScoped<LeagueService>()
             .AddHostedService<RaceSyncJob>();
 }
