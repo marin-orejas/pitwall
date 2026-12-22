@@ -78,6 +78,29 @@ public class RacesEndpointTests
     }
 
     [Fact]
+    public async Task DetailTellsWhetherTheRaceHasResults()
+    {
+        using var factory = new PitWallApiFactory();
+        var vegas = NewRace("vegas", 21);
+        vegas.PoleDriver = new Driver
+        {
+            JolpicaId = "norris",
+            GivenName = "Lando",
+            FamilyName = "Norris",
+            Nationality = "British",
+        };
+        var qatar = NewRace("losail", 22);
+        await SeedAsync(factory, vegas, qatar);
+        using var client = AuthenticatedClient(factory);
+
+        var withResults = await client.GetFromJsonAsync<JsonElement>(RaceUri(vegas.Id), TestContext.Current.CancellationToken);
+        var without = await client.GetFromJsonAsync<JsonElement>(RaceUri(qatar.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            (true, false), (withResults.GetProperty("hasResults").GetBoolean(), without.GetProperty("hasResults").GetBoolean()));
+    }
+
+    [Fact]
     public async Task DetailReturns404ProblemForUnknownRace()
     {
         using var factory = new PitWallApiFactory();

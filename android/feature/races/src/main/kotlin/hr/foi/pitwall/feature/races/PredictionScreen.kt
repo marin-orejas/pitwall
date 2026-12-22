@@ -78,7 +78,11 @@ internal fun PredictionScreen(
                 text = stringResource(R.string.races_prediction_no_drivers),
                 modifier = Modifier.padding(24.dp),
             )
-            is PredictionUiState.Success -> PredictionForm(state = uiState, onPick = onPick, onSave = onSave)
+            is PredictionUiState.Success -> if (uiState.result == null) {
+                PredictionForm(state = uiState, onPick = onPick, onSave = onSave)
+            } else {
+                PredictionComparison(drivers = uiState.drivers, picks = uiState.picks, result = uiState.result)
+            }
         }
     }
 }
@@ -101,6 +105,9 @@ private fun PredictionForm(
                 ),
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+        if (state.awaitsResults) {
+            Text(text = stringResource(R.string.races_awaiting_results), style = MaterialTheme.typography.titleMedium)
         }
         state.timeUntilLock?.let { Text(text = countdownText(it), style = MaterialTheme.typography.titleMedium) }
         PredictionField.entries.forEach { field ->
@@ -157,7 +164,7 @@ private fun DriverPicker(
     var expanded by remember(enabled) { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it && enabled }) {
         OutlinedTextField(
-            value = selected?.fullName().orEmpty(),
+            value = selected?.fullName.orEmpty(),
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
@@ -170,7 +177,7 @@ private fun DriverPicker(
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             drivers.forEach { driver ->
                 DropdownMenuItem(
-                    text = { Text(text = driver.fullName()) },
+                    text = { Text(text = driver.fullName) },
                     onClick = {
                         expanded = false
                         onPick(driver)
@@ -181,9 +188,7 @@ private fun DriverPicker(
     }
 }
 
-private fun Driver.fullName(): String = "$givenName $familyName"
-
-private fun PredictionField.label(): Int = when (this) {
+internal fun PredictionField.label(): Int = when (this) {
     PredictionField.Pole -> R.string.races_prediction_pole
     PredictionField.First -> R.string.races_prediction_first
     PredictionField.Second -> R.string.races_prediction_second

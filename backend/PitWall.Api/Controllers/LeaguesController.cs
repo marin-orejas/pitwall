@@ -10,7 +10,11 @@ namespace PitWall.Api.Controllers;
 
 [ApiController]
 [Route("api/leagues")]
-public class LeaguesController(LeagueService leagueService, UserService userService) : ControllerBase
+public class LeaguesController(
+    LeagueService leagueService,
+    LeagueRaceService leagueRaceService,
+    UserService userService)
+    : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<LeagueResponse>>> GetAll(CancellationToken cancellationToken)
@@ -78,6 +82,43 @@ public class LeaguesController(LeagueService leagueService, UserService userServ
             .ToList();
         return new LeagueStandingsResponse(league.LeagueName, league.HasScores, standings);
     }
+
+    [HttpGet("{id:int}/races/{raceId:int}")]
+    public async Task<ActionResult<LeagueRaceResponse>> GetRace(int id, int raceId, CancellationToken cancellationToken)
+    {
+        var user = await userService.GetOrCreateAsync(User, cancellationToken);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await leagueRaceService.GetAsync(user.Id, id, raceId, cancellationToken);
+        return result.Status switch
+        {
+            GetLeagueRaceStatus.NotMember => Forbid(),
+            GetLeagueRaceStatus.RaceNotFound => NotFound(),
+            _ => ToResponse(result.Race!),
+        };
+    }
+
+    private static LeagueRaceResponse ToResponse(LeagueRace race) =>
+        new(
+            race.RaceName,
+            race.Status,
+            race.Members
+                .Select(m => new MemberRaceResponse(
+                    m.UserId, m.DisplayName, m.IsCurrentUser, m.HasPrediction, ToResponse(m.Picks), m.Points))
+                .ToList());
+
+    private static MemberPicksResponse? ToResponse(MemberPicks? picks) =>
+        picks is null
+            ? null
+            : new MemberPicksResponse(
+                DriverResponse.From(picks.Pole),
+                DriverResponse.From(picks.First),
+                DriverResponse.From(picks.Second),
+                DriverResponse.From(picks.Third),
+                DriverResponse.From(picks.FastestLap));
 
     private static LeagueResponse ToResponse(LeagueSummary league) => new(league.Id, league.Name, league.InviteCode);
 }

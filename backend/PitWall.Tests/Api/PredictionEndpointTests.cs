@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using PitWall.Api.RateLimiting;
+using PitWall.Business.Scoring;
+using PitWall.Data;
 using PitWall.Data.Entities;
 
 namespace PitWall.Tests.Api;
@@ -195,6 +198,55 @@ public sealed class PredictionEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ScoredPredictionIsReturnedWithTheResultAndPointsPerRule()
+    {
+        await SeedAsync();
+        using var client = ClientFor("ana");
+        await PutAsync(client, vegas.Id, ValidPrediction());
+        await AddScoredResultsAsync(fastestLap: russell);
+
+        var body = await client.GetFromJsonAsync<JsonElement>(PredictionUri(vegas.Id), TestContext.Current.CancellationToken);
+
+        var expected = JsonSerializer.SerializeToElement(new
+        {
+            poleDriverId = norris.Id,
+            firstDriverId = verstappen.Id,
+            secondDriverId = norris.Id,
+            thirdDriverId = russell.Id,
+            fastestLapDriverId = albon.Id,
+            result = new
+            {
+                pole = DriverJson(albon),
+                podium = new[] { DriverJson(verstappen), DriverJson(russell), DriverJson(norris) },
+                fastestLap = DriverJson(russell),
+                points = 9,
+                scores = new[]
+                {
+                    new { rule = "Pole", points = 0 },
+                    new { rule = "PodiumPosition", points = 5 },
+                    new { rule = "PodiumDriver", points = 4 },
+                    new { rule = "FullPodium", points = 0 },
+                    new { rule = "FastestLap", points = 0 },
+                },
+            },
+        });
+        Assert.True(JsonElement.DeepEquals(expected, body), body.ToString());
+    }
+
+    [Fact]
+    public async Task ResultOfRaceWithoutFastestLapHasNoFastestLapDriver()
+    {
+        await SeedAsync();
+        using var client = ClientFor("ana");
+        await PutAsync(client, vegas.Id, ValidPrediction());
+        await AddScoredResultsAsync(fastestLap: null);
+
+        var body = await client.GetFromJsonAsync<JsonElement>(PredictionUri(vegas.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("result").GetProperty("fastestLap").ValueKind);
+    }
+
+    [Fact]
     public async Task Returns401WithoutToken()
     {
         await SeedAsync();
@@ -264,6 +316,29 @@ public sealed class PredictionEndpointTests : IDisposable
             db.Drivers.AddRange(verstappen, russell, norris, albon, inactiveHerta);
             return db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
+
+    private async Task AddScoredResultsAsync(Driver? fastestLap)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PitWallDbContext>();
+        var race = await db.Races.SingleAsync(r => r.Id == vegas.Id, TestContext.Current.CancellationToken);
+        race.PoleDriverId = albon.Id;
+        race.Results = new[] { verstappen, russell, norris, albon }
+            .Select((driver, index) => new RaceResult
+            {
+                DriverId = driver.Id,
+                Position = index + 1,
+                PositionText = driver == albon ? "R" : $"{index + 1}",
+                Status = driver == albon ? "Retired" : "Finished",
+                FastestLapRank = driver == fastestLap ? 1 : null,
+            })
+            .ToList();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await scope.ServiceProvider.GetRequiredService<ScoringService>().ScoreAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static object DriverJson(Driver driver) =>
+        new { id = driver.Id, givenName = driver.GivenName, familyName = driver.FamilyName };
 
     private static Race NewRace(string circuitId, int round, bool isCancelled = false) =>
         new()

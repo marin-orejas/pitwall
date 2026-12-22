@@ -34,7 +34,7 @@ public class RaceService(RaceRepository races, TimeProvider timeProvider)
             .ToList();
         return new RaceWeekend(
             race.Id, race.Season, race.Round, race.Name, race.CircuitName, race.Locality, race.Country,
-            StatusAt(race.StartOf(SessionType.Race)), LockPolicy.LocksAt(race), sessions);
+            StatusAt(race.StartOf(SessionType.Race)), LockPolicy.LocksAt(race), race.HasResults, sessions);
     }
 
     private RaceStatus StatusAt(DateTimeOffset? raceStartsAt) =>

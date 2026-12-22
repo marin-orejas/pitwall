@@ -4,9 +4,12 @@ import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
 import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
+import hr.foi.pitwall.core.domain.PredictionResult
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceSummary
 import hr.foi.pitwall.core.domain.RaceWeekend
+import hr.foi.pitwall.core.domain.RuleScore
+import hr.foi.pitwall.core.domain.ScoringRule
 import hr.foi.pitwall.core.domain.ServerClock
 import java.io.IOException
 import java.time.Instant
@@ -125,7 +128,27 @@ class PredictionViewModelTest {
 
     private val changedPicks = picks + (PredictionField.Pole to hamilton.id)
 
-    private fun weekend(predictionLocksAt: Instant?) = RaceWeekend(
+    private val result = PredictionResult(
+        pole = norris,
+        podium = listOf(verstappen, russell, leclerc),
+        fastestLap = hamilton,
+        points = 12,
+        scores = listOf(
+            RuleScore(ScoringRule.Pole, 3),
+            RuleScore(ScoringRule.PodiumPosition, 5),
+            RuleScore(ScoringRule.PodiumDriver, 4),
+            RuleScore(ScoringRule.FullPodium, 0),
+            RuleScore(ScoringRule.FastestLap, 0),
+        ),
+    )
+
+    private fun scoredRepository() =
+        FakePredictionRepository(Result.success(drivers), mapOf(raceId to prediction.copy(result = result)))
+
+    private fun raceWithResults(predictionLocksAt: Instant?) =
+        FakeRaceRepository(weekend(predictionLocksAt, hasResults = true))
+
+    private fun weekend(predictionLocksAt: Instant?, hasResults: Boolean = false) = RaceWeekend(
         id = raceId,
         round = 22,
         name = "Las Vegas Grand Prix",
@@ -134,6 +157,7 @@ class PredictionViewModelTest {
         country = "United States",
         predictionLocksAt = predictionLocksAt,
         sessions = emptyList(),
+        hasResults = hasResults,
     )
 
     private fun TestScope.serverClock(untilLock: Duration = 10.seconds) =
@@ -170,6 +194,12 @@ class PredictionViewModelTest {
         timeUntilLock = null,
         isLocked = true,
     )
+
+    private fun lockedWithResults(picks: Map<PredictionField, Int>, result: PredictionResult?) =
+        lockedWith(picks).copy(hasResults = true, result = result)
+
+    private fun PredictionViewModel.awaitsResults(): Boolean? =
+        (uiState.value as? PredictionUiState.Success)?.awaitsResults
 
     private fun PredictionViewModel.pickAll(picks: Map<PredictionField, Int>) =
         picks.forEach { (field, driverId) -> pick(field, driverId) }
@@ -838,5 +868,93 @@ class PredictionViewModelTest {
         runCurrent()
 
         assertEquals(lockedWith(picks), viewModel.uiState.value)
+    }
+
+    @Test
+    fun showsTheResultWithThePredictionOfARaceWithResults() = runTest {
+        val viewModel = lasVegasViewModel(
+            scoredRepository(),
+            races = raceWithResults(lasVegasLocksAt),
+            clock = serverClock(untilLock = (-10).seconds),
+        )
+
+        assertEquals(lockedWithResults(picks, result), viewModel.uiState.value)
+        assertEquals(false, viewModel.awaitsResults())
+    }
+
+    @Test
+    fun raceWithResultsStaysLockedWithoutCountdownBeforeItsLockTime() = runTest {
+        val viewModel = lasVegasViewModel(scoredRepository(), races = raceWithResults(lasVegasLocksAt))
+        val opened = viewModel.uiState.value
+
+        passTime(11.seconds)
+
+        assertEquals(lockedWithResults(picks, result), opened)
+        assertEquals(lockedWithResults(picks, result), viewModel.uiState.value)
+    }
+
+    @Test
+    fun raceWithResultsIsLockedWithoutALockTime() = runTest {
+        val viewModel = lasVegasViewModel(scoredRepository(), races = raceWithResults(predictionLocksAt = null))
+
+        assertEquals(lockedWithResults(picks, result), viewModel.uiState.value)
+    }
+
+    @Test
+    fun ignoresPickAndSaveWhenTheRaceHasResults() = runTest {
+        val repository = scoredRepository()
+        val viewModel = lasVegasViewModel(repository, races = raceWithResults(lasVegasLocksAt))
+
+        viewModel.pick(PredictionField.Pole, hamilton.id)
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(emptyList<Pair<Int, Prediction>>(), repository.sent)
+        assertEquals(lockedWithResults(picks, result), viewModel.uiState.value)
+    }
+
+    @Test
+    fun raceWithResultsAndWithoutAPredictionIsLockedAndDoesNotAwaitResults() = runTest {
+        val viewModel = lasVegasViewModel(
+            emptyRepository(),
+            races = raceWithResults(lasVegasLocksAt),
+            clock = serverClock(untilLock = (-10).seconds),
+        )
+
+        assertEquals(lockedWithResults(emptyMap(), result = null), viewModel.uiState.value)
+        assertEquals(false, viewModel.awaitsResults())
+    }
+
+    @Test
+    fun awaitsResultsUntilThePredictionOfARaceWithResultsIsScored() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            races = raceWithResults(lasVegasLocksAt),
+            clock = serverClock(untilLock = (-10).seconds),
+        )
+
+        assertEquals(lockedWithResults(picks, result = null), viewModel.uiState.value)
+        assertEquals(true, viewModel.awaitsResults())
+    }
+
+    @Test
+    fun awaitsResultsOnlyAfterTheCountdownReachesTheLock() = runTest {
+        val viewModel = lasVegasViewModel(repositoryWithPrediction())
+        val whileOpen = viewModel.awaitsResults()
+
+        passTime(10.seconds)
+
+        assertEquals(false, whileOpen)
+        assertEquals(true, viewModel.awaitsResults())
+    }
+
+    @Test
+    fun awaitsResultsWhenOpenedAfterTheLock() = runTest {
+        val viewModel = lasVegasViewModel(
+            repositoryWithPrediction(),
+            clock = serverClock(untilLock = (-10).seconds),
+        )
+
+        assertEquals(true, viewModel.awaitsResults())
     }
 }
