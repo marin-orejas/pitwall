@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.RaceStatus
 import hr.foi.pitwall.core.domain.RaceSummary
+import hr.foi.pitwall.core.domain.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,7 @@ internal sealed interface CalendarUiState {
 @HiltViewModel
 internal class CalendarViewModel @Inject constructor(
     private val raceRepository: RaceRepository,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
@@ -48,6 +50,7 @@ internal class CalendarViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = raceRepository.getRaces().fold(
                 onSuccess = { races ->
+                    reminderScheduler.reschedule()
                     if (races.isEmpty()) {
                         CalendarUiState.Empty
                     } else {

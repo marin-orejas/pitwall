@@ -24,6 +24,7 @@ import hr.foi.pitwall.core.domain.RaceWeekend
 import hr.foi.pitwall.core.domain.SessionType
 import hr.foi.pitwall.core.ui.LoadFailed
 import hr.foi.pitwall.core.ui.LoadingIndicator
+import hr.foi.pitwall.core.ui.formatLocalTime
 import hr.foi.pitwall.core.ui.theme.PitWallTheme
 import java.time.Instant
 import java.time.ZoneId

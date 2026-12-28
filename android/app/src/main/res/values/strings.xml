@@ -5,4 +5,7 @@
     <string name="sign_in_failed">Prijava nije uspjela. Provjeri vezu i pokušaj ponovno.</string>
     <string name="tab_races">Kalendar</string>
     <string name="tab_leagues">Lige</string>
+    <string name="tab_settings">Postavke</string>
+    <string name="reminder_channel">Podsjetnici za prognozu</string>
+    <string name="reminder_text">Prognoza nije upisana. Zaključava se: %1$s.</string>
 </resources>
