@@ -3,6 +3,9 @@ package hr.foi.pitwall.core.data
 import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
 import hr.foi.pitwall.core.domain.PredictionLockedException
+import hr.foi.pitwall.core.domain.PredictionResult
+import hr.foi.pitwall.core.domain.RuleScore
+import hr.foi.pitwall.core.domain.ScoringRule
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -77,6 +80,36 @@ class NetworkPredictionRepositoryTest {
 
         assertEquals("/api/races/21/prediction", server.takeRequest().url.encodedPath)
         assertEquals(prediction, result.getOrThrow())
+    }
+
+    @Test
+    fun returnsTheResultAndPointsOfAScoredRace() = runTest {
+        enqueue(
+            200,
+            """
+            {"poleDriverId":1,"firstDriverId":2,"secondDriverId":3,"thirdDriverId":4,"fastestLapDriverId":5,"result":{
+              "pole":{"id":1,"givenName":"Lando","familyName":"Norris"},
+              "podium":[{"id":2,"givenName":"Max","familyName":"Verstappen"}],
+              "fastestLap":null,
+              "points":8,
+              "scores":[{"rule":"Pole","points":3},{"rule":"PodiumPosition","points":5}]}}
+            """,
+        )
+
+        val result = repository().getPrediction(21)
+
+        assertEquals(
+            prediction.copy(
+                result = PredictionResult(
+                    pole = Driver(1, "Lando", "Norris"),
+                    podium = listOf(Driver(2, "Max", "Verstappen")),
+                    fastestLap = null,
+                    points = 8,
+                    scores = listOf(RuleScore(ScoringRule.Pole, 3), RuleScore(ScoringRule.PodiumPosition, 5)),
+                ),
+            ),
+            result.getOrThrow(),
+        )
     }
 
     @Test

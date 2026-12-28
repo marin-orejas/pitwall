@@ -1,9 +1,14 @@
 package hr.foi.pitwall.core.data
 
 import hr.foi.pitwall.core.domain.AlreadyMemberException
+import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.League
 import hr.foi.pitwall.core.domain.LeagueNotFoundException
+import hr.foi.pitwall.core.domain.LeagueRace
+import hr.foi.pitwall.core.domain.LeagueRaceStatus
 import hr.foi.pitwall.core.domain.LeagueStandings
+import hr.foi.pitwall.core.domain.MemberPicks
+import hr.foi.pitwall.core.domain.MemberRace
 import hr.foi.pitwall.core.domain.Standing
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -149,6 +154,79 @@ class NetworkLeagueRepositoryTest {
         val result = repository().getStandings(3)
 
         assertTrue(result.exceptionOrNull() is HttpException)
+    }
+
+    @Test
+    fun returnsTheRaceWithMemberPredictionsAndPoints() = runTest {
+        enqueue(
+            200,
+            """
+            {"raceName":"Las Vegas Grand Prix","status":"Scored","members":[
+              {"userId":7,"displayName":"Ana","isCurrentUser":false,"hasPrediction":true,"points":8,"picks":{
+                "pole":{"id":1,"givenName":"Lando","familyName":"Norris"},
+                "first":{"id":2,"givenName":"Max","familyName":"Verstappen"},
+                "second":{"id":1,"givenName":"Lando","familyName":"Norris"},
+                "third":{"id":3,"givenName":"George","familyName":"Russell"},
+                "fastestLap":{"id":2,"givenName":"Max","familyName":"Verstappen"}}},
+              {"userId":4,"displayName":null,"isCurrentUser":true,"hasPrediction":false,"points":0,"picks":null}]}
+            """,
+        )
+
+        val result = repository().getRace(leagueId = 3, raceId = 21)
+
+        assertEquals("/api/leagues/3/races/21", server.takeRequest().url.encodedPath)
+        val norris = Driver(1, "Lando", "Norris")
+        val verstappen = Driver(2, "Max", "Verstappen")
+        assertEquals(
+            LeagueRace(
+                raceName = "Las Vegas Grand Prix",
+                status = LeagueRaceStatus.Scored,
+                members = listOf(
+                    MemberRace(
+                        userId = 7,
+                        displayName = "Ana",
+                        isCurrentUser = false,
+                        hasPrediction = true,
+                        picks = MemberPicks(
+                            pole = norris,
+                            first = verstappen,
+                            second = norris,
+                            third = Driver(3, "George", "Russell"),
+                            fastestLap = verstappen,
+                        ),
+                        points = 8,
+                    ),
+                    MemberRace(
+                        userId = 4,
+                        displayName = null,
+                        isCurrentUser = true,
+                        hasPrediction = false,
+                        picks = null,
+                        points = 0,
+                    ),
+                ),
+            ),
+            result.getOrThrow(),
+        )
+    }
+
+    @Test
+    fun returnsWhoHasPredictedBeforeTheLock() = runTest {
+        enqueue(
+            200,
+            """
+            {"raceName":"Las Vegas Grand Prix","status":"Open","members":[
+              {"userId":7,"displayName":"Ana","isCurrentUser":false,"hasPrediction":true,"picks":null,"points":null}]}
+            """,
+        )
+
+        val race = repository().getRace(leagueId = 3, raceId = 21).getOrThrow()
+
+        assertEquals(LeagueRaceStatus.Open, race.status)
+        assertEquals(
+            listOf(MemberRace(7, "Ana", isCurrentUser = false, hasPrediction = true, picks = null, points = null)),
+            race.members,
+        )
     }
 
     @Test

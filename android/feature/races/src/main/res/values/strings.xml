@@ -34,4 +34,14 @@
     <string name="races_prediction_locked">Prognoza je zaključana. Prikazuje se zadnja spremljena prognoza.</string>
     <string name="races_prediction_locked_empty">Prognoza je zaključana. Za ovu utrku nije spremljena nijedna prognoza.</string>
     <string name="races_prediction_no_drivers">Popis vozača još nije dostupan.</string>
+    <string name="races_awaiting_results">Utrka čeka rezultate.</string>
+    <string name="races_result_predicted">Prognoza: %1$s</string>
+    <string name="races_result_actual">Rezultat: %1$s</string>
+    <string name="races_result_unknown">nema podatka</string>
+    <string name="races_result_points">Bodovi: %1$d</string>
+    <string name="races_rule_pole">Pogođen pole position</string>
+    <string name="races_rule_podium_position">Vozači na točnoj poziciji podija</string>
+    <string name="races_rule_podium_driver">Vozači na krivoj poziciji podija</string>
+    <string name="races_rule_full_podium">Cijeli podij točan</string>
+    <string name="races_rule_fastest_lap">Pogođen najbrži krug</string>
 </resources>

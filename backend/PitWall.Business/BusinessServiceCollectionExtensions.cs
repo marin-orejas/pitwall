@@ -24,5 +24,6 @@ public static class BusinessServiceCollectionExtensions
             .AddScoped<IScoringRule, FullPodiumRule>()
             .AddScoped<IScoringRule, FastestLapRule>()
             .AddScoped<LeagueService>()
+            .AddScoped<LeagueRaceService>()
             .AddHostedService<RaceSyncJob>();
 }

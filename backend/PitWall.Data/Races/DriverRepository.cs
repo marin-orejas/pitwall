@@ -14,4 +14,9 @@ public class DriverRepository(PitWallDbContext db)
             .ThenBy(d => d.GivenName)
             .Take(MaxDrivers)
             .ToListAsync(cancellationToken);
+
+    public Task<List<Driver>> GetByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken) =>
+        db.Drivers.AsNoTracking()
+            .Where(d => ids.Contains(d.Id))
+            .ToListAsync(cancellationToken);
 }

@@ -20,7 +20,10 @@ public record PredictionPicks(
             prediction.FastestLapDriverId);
 }
 
-public record DriverSummary(int Id, string GivenName, string FamilyName);
+public record DriverSummary(int Id, string GivenName, string FamilyName)
+{
+    public static DriverSummary From(Driver driver) => new(driver.Id, driver.GivenName, driver.FamilyName);
+}
 
 public enum SavePredictionStatus
 {

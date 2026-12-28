@@ -10,6 +10,7 @@ import hr.foi.pitwall.core.domain.Driver
 import hr.foi.pitwall.core.domain.Prediction
 import hr.foi.pitwall.core.domain.PredictionLockedException
 import hr.foi.pitwall.core.domain.PredictionRepository
+import hr.foi.pitwall.core.domain.PredictionResult
 import hr.foi.pitwall.core.domain.RaceRepository
 import hr.foi.pitwall.core.domain.ServerClock
 import kotlinx.coroutines.delay
@@ -51,7 +52,12 @@ internal sealed interface PredictionUiState {
         val saveStatus: SaveStatus = SaveStatus.NotSaved,
         val timeUntilLock: Duration? = null,
         val isLocked: Boolean = false,
+        val hasResults: Boolean = false,
+        val result: PredictionResult? = null,
     ) : PredictionUiState {
+        val awaitsResults: Boolean
+            get() = isLocked && result == null && (!hasResults || picks.isNotEmpty())
+
         val canSave: Boolean
             get() = canPick && picks.size == PredictionField.entries.size
 
@@ -143,6 +149,16 @@ internal class PredictionViewModel @AssistedInject constructor(
                 return@launch
             }
             savedPicks = prediction.picksFrom(drivers)
+            if (race.hasResults) {
+                _uiState.value = PredictionUiState.Success(
+                    drivers = drivers,
+                    picks = savedPicks,
+                    isLocked = true,
+                    hasResults = true,
+                    result = prediction?.result,
+                )
+                return@launch
+            }
             _uiState.value = PredictionUiState.Success(drivers, savedPicks)
             race.predictionLocksAt?.let { countDownTo(it) }
         }

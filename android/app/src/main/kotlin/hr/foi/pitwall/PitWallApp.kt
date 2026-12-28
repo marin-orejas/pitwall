@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hr.foi.pitwall.core.auth.AuthProvider
 import hr.foi.pitwall.core.ui.LoadingIndicator
+import hr.foi.pitwall.feature.leagues.LeagueRaceRoute
 import hr.foi.pitwall.feature.leagues.LeaguesRoute
 import hr.foi.pitwall.feature.leagues.StandingsRoute
 import hr.foi.pitwall.feature.races.CalendarRoute
@@ -87,12 +88,34 @@ internal fun MainTabs(
 @Composable
 private fun LeaguesNavigation(modifier: Modifier = Modifier) {
     var selectedLeagueId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var isChoosingRace by rememberSaveable { mutableStateOf(false) }
+    var selectedRaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     val leagueId = selectedLeagueId
-    if (leagueId == null) {
-        LeaguesRoute(onLeagueClick = { selectedLeagueId = it }, modifier = modifier)
-    } else {
-        BackHandler { selectedLeagueId = null }
-        StandingsRoute(leagueId = leagueId, onBack = { selectedLeagueId = null }, modifier = modifier)
+    val raceId = selectedRaceId
+    when {
+        leagueId == null -> LeaguesRoute(onLeagueClick = { selectedLeagueId = it }, modifier = modifier)
+        raceId != null -> {
+            BackHandler { selectedRaceId = null }
+            LeagueRaceRoute(
+                leagueId = leagueId,
+                raceId = raceId,
+                onBack = { selectedRaceId = null },
+                modifier = modifier,
+            )
+        }
+        isChoosingRace -> {
+            BackHandler { isChoosingRace = false }
+            CalendarRoute(onRaceClick = { selectedRaceId = it }, modifier = modifier)
+        }
+        else -> {
+            BackHandler { selectedLeagueId = null }
+            StandingsRoute(
+                leagueId = leagueId,
+                onBack = { selectedLeagueId = null },
+                onRacesClick = { isChoosingRace = true },
+                modifier = modifier,
+            )
+        }
     }
 }
 

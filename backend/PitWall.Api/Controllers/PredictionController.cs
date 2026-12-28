@@ -34,8 +34,10 @@ public class PredictionController(PredictionService predictionService, RaceServi
             return NoContent();
         }
 
+        var result = await predictionService.GetResultAsync(user.Id, raceId, cancellationToken);
         return new PredictionResponse(
-            picks.PoleDriverId, picks.FirstDriverId, picks.SecondDriverId, picks.ThirdDriverId, picks.FastestLapDriverId);
+            picks.PoleDriverId, picks.FirstDriverId, picks.SecondDriverId, picks.ThirdDriverId, picks.FastestLapDriverId,
+            result is null ? null : ToResponse(result));
     }
 
     [HttpPut]
@@ -72,4 +74,12 @@ public class PredictionController(PredictionService predictionService, RaceServi
                 return NoContent();
         }
     }
+
+    private static PredictionResultResponse ToResponse(PredictionResult result) =>
+        new(
+            DriverResponse.From(result.Pole),
+            result.Podium.Select(DriverResponse.From).ToList(),
+            result.FastestLap is null ? null : DriverResponse.From(result.FastestLap),
+            result.Points,
+            result.Scores.Select(s => new RuleScoreResponse(s.Rule, s.Points)).ToList());
 }

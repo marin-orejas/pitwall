@@ -22,4 +22,12 @@
     <string name="leagues_standings_not_started">Bodovanje još nije počelo.</string>
     <string name="leagues_standings_points">Bodovi: %1$d</string>
     <string name="leagues_player_without_name">Igrač %1$d</string>
+    <string name="leagues_races">Bodovi po utrkama</string>
+    <string name="leagues_race_open">Prognoze članova vide se nakon zaključavanja.</string>
+    <string name="leagues_race_awaiting_results">Utrka čeka rezultate.</string>
+    <string name="leagues_race_predicted">Prognoza je upisana</string>
+    <string name="leagues_race_not_predicted">Prognoza nije upisana</string>
+    <string name="leagues_race_pole">Pole position: %1$s</string>
+    <string name="leagues_race_podium">Podij: %1$s, %2$s, %3$s</string>
+    <string name="leagues_race_fastest_lap">Najbrži krug: %1$s</string>
 </resources>

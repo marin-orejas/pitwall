@@ -37,8 +37,15 @@ class StandingsScreenTest {
         ),
     )
 
-    private fun setScreen(state: StandingsUiState, onBack: () -> Unit = {}, onRetry: () -> Unit = {}) {
-        composeRule.setContent { StandingsScreen(uiState = state, onBack = onBack, onRetry = onRetry) }
+    private fun setScreen(
+        state: StandingsUiState,
+        onBack: () -> Unit = {},
+        onRacesClick: () -> Unit = {},
+        onRetry: () -> Unit = {},
+    ) {
+        composeRule.setContent {
+            StandingsScreen(uiState = state, onBack = onBack, onRacesClick = onRacesClick, onRetry = onRetry)
+        }
     }
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -78,6 +85,16 @@ class StandingsScreenTest {
         setScreen(StandingsUiState.Success(scored.copy(hasScores = false)))
 
         composeRule.onNodeWithText(text(R.string.leagues_standings_not_started)).assertIsDisplayed()
+    }
+
+    @Test
+    fun opensTheRaces() {
+        var opened = false
+        setScreen(StandingsUiState.Success(scored), onRacesClick = { opened = true })
+
+        composeRule.onNodeWithText(text(R.string.leagues_races)).performClick()
+
+        assertEquals(true, opened)
     }
 
     @Test

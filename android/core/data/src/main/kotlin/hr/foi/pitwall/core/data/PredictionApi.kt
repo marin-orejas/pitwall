@@ -1,5 +1,7 @@
 package hr.foi.pitwall.core.data
 
+import hr.foi.pitwall.core.domain.Driver
+import hr.foi.pitwall.core.domain.ScoringRule
 import kotlinx.serialization.Serializable
 import retrofit2.Response
 import retrofit2.http.Body
@@ -32,4 +34,22 @@ data class PredictionDto(
     val secondDriverId: Int,
     val thirdDriverId: Int,
     val fastestLapDriverId: Int,
+    val result: PredictionResultResponse? = null,
 )
+
+@Serializable
+data class PredictionResultResponse(
+    val pole: DriverResponse,
+    val podium: List<DriverResponse>,
+    val fastestLap: DriverResponse? = null,
+    val points: Int,
+    val scores: List<RuleScoreResponse>,
+)
+
+@Serializable
+data class RuleScoreResponse(
+    val rule: ScoringRule,
+    val points: Int,
+)
+
+internal fun DriverResponse.toDriver() = Driver(id = id, givenName = givenName, familyName = familyName)

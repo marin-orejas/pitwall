@@ -34,6 +34,7 @@ data class RaceDetailResponse(
     val locality: String,
     val country: String,
     val predictionLocksAt: String? = null,
+    val hasResults: Boolean,
     val sessions: List<SessionResponse>,
 )
 

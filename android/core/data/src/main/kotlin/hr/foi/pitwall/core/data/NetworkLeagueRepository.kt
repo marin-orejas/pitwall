@@ -3,8 +3,11 @@ package hr.foi.pitwall.core.data
 import hr.foi.pitwall.core.domain.AlreadyMemberException
 import hr.foi.pitwall.core.domain.League
 import hr.foi.pitwall.core.domain.LeagueNotFoundException
+import hr.foi.pitwall.core.domain.LeagueRace
 import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.LeagueStandings
+import hr.foi.pitwall.core.domain.MemberPicks
+import hr.foi.pitwall.core.domain.MemberRace
 import hr.foi.pitwall.core.domain.Standing
 import retrofit2.HttpException
 import java.net.HttpURLConnection.HTTP_CONFLICT
@@ -41,6 +44,15 @@ class NetworkLeagueRepository @Inject constructor(
         )
     }
 
+    override suspend fun getRace(leagueId: Int, raceId: Int): Result<LeagueRace> = apiResult {
+        val response = api.getRace(leagueId, raceId)
+        LeagueRace(
+            raceName = response.raceName,
+            status = response.status,
+            members = response.members.map { it.toMemberRace() },
+        )
+    }
+
     private fun LeagueResponse.toLeague() = League(id = id, name = name, inviteCode = inviteCode)
 
     private fun StandingResponse.toStanding() = Standing(
@@ -49,5 +61,22 @@ class NetworkLeagueRepository @Inject constructor(
         position = position,
         points = points,
         isCurrentUser = isCurrentUser,
+    )
+
+    private fun MemberRaceResponse.toMemberRace() = MemberRace(
+        userId = userId,
+        displayName = displayName,
+        isCurrentUser = isCurrentUser,
+        hasPrediction = hasPrediction,
+        picks = picks?.let {
+            MemberPicks(
+                pole = it.pole.toDriver(),
+                first = it.first.toDriver(),
+                second = it.second.toDriver(),
+                third = it.third.toDriver(),
+                fastestLap = it.fastestLap.toDriver(),
+            )
+        },
+        points = points,
     )
 }

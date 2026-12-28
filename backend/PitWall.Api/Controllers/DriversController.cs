@@ -12,6 +12,6 @@ public class DriversController(PredictionService predictionService) : Controller
     public async Task<IReadOnlyList<DriverResponse>> GetAll(CancellationToken cancellationToken)
     {
         var drivers = await predictionService.GetDriversAsync(cancellationToken);
-        return drivers.Select(d => new DriverResponse(d.Id, d.GivenName, d.FamilyName)).ToList();
+        return drivers.Select(DriverResponse.From).ToList();
     }
 }

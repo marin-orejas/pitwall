@@ -28,6 +28,6 @@ public class RacesController(RaceService raceService) : ControllerBase
 
         return new RaceDetailResponse(
             race.Id, race.Season, race.Round, race.Name, race.CircuitName, race.Locality, race.Country, race.Status,
-            race.PredictionLocksAt, race.Sessions.Select(s => new SessionResponse(s.Type, s.StartsAt)).ToList());
+            race.PredictionLocksAt, race.HasResults, race.Sessions.Select(s => new SessionResponse(s.Type, s.StartsAt)).ToList());
     }
 }

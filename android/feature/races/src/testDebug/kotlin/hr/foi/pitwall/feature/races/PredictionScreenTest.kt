@@ -1,6 +1,10 @@
 package hr.foi.pitwall.feature.races
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import hr.foi.pitwall.core.domain.Driver
+import hr.foi.pitwall.core.domain.PredictionResult
+import hr.foi.pitwall.core.domain.RuleScore
+import hr.foi.pitwall.core.domain.ScoringRule
 import hr.foi.pitwall.core.ui.R as UiR
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -53,6 +60,31 @@ class PredictionScreenTest {
     }
 
     private fun text(id: Int) = composeRule.onNodeWithText(context.getString(id))
+
+    private val scoredState = PredictionUiState.Success(
+        drivers,
+        allPicks,
+        isLocked = true,
+        hasResults = true,
+        result = PredictionResult(
+            pole = drivers[1],
+            podium = listOf(drivers[1], drivers[3], drivers[2]),
+            fastestLap = null,
+            points = 9,
+            scores = listOf(
+                RuleScore(ScoringRule.Pole, 0),
+                RuleScore(ScoringRule.PodiumPosition, 5),
+                RuleScore(ScoringRule.PodiumDriver, 4),
+                RuleScore(ScoringRule.FullPodium, 0),
+                RuleScore(ScoringRule.FastestLap, 0),
+            ),
+        ),
+    )
+
+    private fun SemanticsNodeInteraction.assertComparison(predicted: String, actual: String) {
+        assertTextContains(context.getString(R.string.races_result_predicted, predicted))
+        assertTextContains(context.getString(R.string.races_result_actual, actual))
+    }
 
     @Test
     fun showsThePickedDriverInEveryField() {
@@ -142,6 +174,52 @@ class PredictionScreenTest {
         setScreen(PredictionUiState.Success(drivers, isLocked = true))
 
         text(R.string.races_prediction_locked_empty).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsThatALockedRaceAwaitsResults() {
+        setScreen(PredictionUiState.Success(drivers, allPicks, isLocked = true))
+
+        text(R.string.races_awaiting_results).assertIsDisplayed()
+    }
+
+    @Test
+    fun doesNotAwaitResultsBeforeTheLockOrOnceTheyArePublished() {
+        var state by mutableStateOf(PredictionUiState.Success(drivers, allPicks))
+        composeRule.setContent {
+            PredictionScreen(uiState = state, onBack = {}, onRetry = {}, onPick = { _, _ -> }, onSave = {})
+        }
+        text(R.string.races_awaiting_results).assertDoesNotExist()
+
+        state = PredictionUiState.Success(drivers, isLocked = true, hasResults = true)
+
+        text(R.string.races_prediction_locked_empty).assertIsDisplayed()
+        text(R.string.races_awaiting_results).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsThePredictionNextToTheResult() {
+        setScreen(scoredState)
+
+        text(R.string.races_prediction_pole).assertComparison("Lando Norris", "Max Verstappen")
+        text(R.string.races_prediction_first).assertComparison("Max Verstappen", "Max Verstappen")
+        text(R.string.races_prediction_second).assertComparison("Charles Leclerc", "George Russell")
+        text(R.string.races_prediction_third).assertComparison("George Russell", "Charles Leclerc")
+        text(R.string.races_prediction_fastest_lap)
+            .assertComparison("Oscar Piastri", context.getString(R.string.races_result_unknown))
+        text(R.string.races_prediction_save).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsThePointsForEveryRule() {
+        setScreen(scoredState)
+
+        composeRule.onNodeWithText(context.getString(R.string.races_result_points, 9)).assertExists()
+        text(R.string.races_rule_pole).assertTextContains("0")
+        text(R.string.races_rule_podium_position).assertTextContains("5")
+        text(R.string.races_rule_podium_driver).assertTextContains("4")
+        text(R.string.races_rule_full_podium).assertTextContains("0")
+        text(R.string.races_rule_fastest_lap).assertTextContains("0")
     }
 
     @Test
