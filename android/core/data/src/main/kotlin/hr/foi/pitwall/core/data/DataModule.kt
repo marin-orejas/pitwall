@@ -15,6 +15,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import hr.foi.pitwall.core.domain.AuthSession
+import hr.foi.pitwall.core.domain.DemoClock
 import hr.foi.pitwall.core.domain.LeagueRepository
 import hr.foi.pitwall.core.domain.PredictionRepository
 import hr.foi.pitwall.core.domain.RaceRepository
@@ -41,6 +42,9 @@ interface DataModule {
 
     @Binds
     fun bindServerClock(clock: NetworkServerClock): ServerClock
+
+    @Binds
+    fun bindDemoClock(clock: NetworkDemoClock): DemoClock
 
     @Binds
     fun bindAuthSession(session: FirebaseAuthSession): AuthSession

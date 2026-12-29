@@ -8,5 +8,10 @@
     <string name="settings_offset_one_hour">1 h</string>
     <string name="settings_offset_three_hours">3 h</string>
     <string name="settings_offset_one_day">24 h</string>
+    <string name="settings_demo_clock">Demo vrijeme</string>
+    <string name="settings_demo_before_qualifying">Prije kvalifikacija</string>
+    <string name="settings_demo_locked">Zaključano</string>
+    <string name="settings_demo_after_race">Nakon utrke</string>
+    <string name="settings_demo_move_failed">Vrijeme nije pomaknuto. Provjeri vezu i ima li iduće utrke u kalendaru.</string>
     <string name="settings_sign_out">Odjavi se</string>
 </resources>
