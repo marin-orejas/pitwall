@@ -8,4 +8,6 @@ public class DemoOptions
 
     [Required]
     public DateTimeOffset? StartAt { get; set; }
+
+    public string? ClockOwnerUid { get; set; }
 }

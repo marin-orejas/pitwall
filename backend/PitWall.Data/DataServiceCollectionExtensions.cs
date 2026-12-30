@@ -25,7 +25,8 @@ public static class DataServiceCollectionExtensions
             .AddScoped<DriverRepository>()
             .AddScoped<PredictionRepository>()
             .AddScoped<ScoreRepository>()
-            .AddScoped<LeagueRepository>();
+            .AddScoped<LeagueRepository>()
+            .AddHostedService<DatabaseMigrator>();
 
         services.AddOptions<DatabaseOptions>()
             .BindConfiguration(DatabaseOptions.SectionName)
