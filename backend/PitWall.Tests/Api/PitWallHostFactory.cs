@@ -10,6 +10,8 @@ namespace PitWall.Tests.Api;
 public class PitWallHostFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureTestServices(services => services.Remove(services.Single(service =>
-            service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(RaceSyncJob))));
+        builder
+            .UseSetting("ConnectionStrings:PitWall", "Host=localhost;Database=pitwall_test")
+            .ConfigureTestServices(services => services.Remove(services.Single(service =>
+                service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(RaceSyncJob))));
 }

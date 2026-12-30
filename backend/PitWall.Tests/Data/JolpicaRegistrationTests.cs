@@ -46,7 +46,6 @@ public class JolpicaRegistrationTests
         new PitWallHostFactory().WithWebHostBuilder(host => host.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:PitWall"] = "Host=localhost;Database=pitwall_test",
                 ["Jolpica:Season"] = season,
             })));
 }
